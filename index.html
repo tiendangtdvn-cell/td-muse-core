@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.49</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.50</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -2372,7 +2372,7 @@ const FMT_DEFAULTS={
   family:{ situation:'', homeScene:'bep', useProducts:false }, drama:{ plot:'', roles:'', openEnd:true, useProducts:false },
   farm:{ activity:'cham-cay', useProducts:false }, travel:{ places:'', useProducts:false }, pet:{ petTrait:'', useProducts:false },
   story:{ genre:'tam-su', illust:'dien-anh', useProducts:false },
-  fashion:{ fashMode:'talk', transDur1:8, transDur2:10, useProducts:true }
+  fashion:{ fashMode:'talk', transDur1:8, transDur2:10, mixDur:8, mixSetting:'outdoor', useProducts:true }
 };
 function curFmt(){ const st=S.settings; const f=st.format||'review';
   st.fmtStore=st.fmtStore||{}; if(!st.fmtStore[f]) st.fmtStore[f]=Object.assign({}, FMT_DEFAULTS[f]||{});
@@ -2558,8 +2558,9 @@ function renderOptions(){
       </div>`,
     fashion: `<label class="fl">Kiểu kịch bản</label>
       <div class="segbtn">
-        <button class="${fm.fashMode!=='trans'?'active':''}" onclick="App.setFmt('fashMode','talk'); App.renderOptionsOnly()">🗣 Nói — mặc thử có thoại</button>
+        <button class="${fm.fashMode==='talk'?'active':''}" onclick="App.setFmt('fashMode','talk'); App.renderOptionsOnly()">🗣 Nói — mặc thử có thoại</button>
         <button class="${fm.fashMode==='trans'?'active':''}" onclick="App.setFmt('fashMode','trans'); App.renderOptionsOnly()">💃 Transition — không thoại</button>
+        <button class="${fm.fashMode==='mix'?'active':''}" onclick="App.setFmt('fashMode','mix'); App.renderOptionsOnly()">🧩 Phối nhiều kiểu — 1 món 3 bộ</button>
       </div>
       ${fm.fashMode==='trans'?`
       <label class="fl">Thời lượng Scene 1</label>
@@ -2573,6 +2574,18 @@ function renderOptions(){
         <button class="${+fm.transDur2===8?'':'active'}" onclick="App.setFmt('transDur2',10); App.renderOptionsOnly()">10 giây · 8–9 shot</button>
       </div>
       <p class="muted">Transition: đúng 2 scene nối nhau — khung cuối Scene 1 = khung đầu Scene 2; đổi đồ/màu chỉ tại điểm che ống kính hoặc xoay người; ĐƯỢC thêm phụ kiện đổi theo bộ/màu.</p>`
+      : fm.fashMode==='mix'?`
+      <label class="fl">Thời lượng cả video</label>
+      <div class="segbtn">
+        <button class="${+fm.mixDur===10?'':'active'}" onclick="App.setFmt('mixDur',8); App.renderOptionsOnly()">8 giây · 3 bộ</button>
+        <button class="${+fm.mixDur===10?'active':''}" onclick="App.setFmt('mixDur',10); App.renderOptionsOnly()">10 giây · 3 bộ</button>
+      </div>
+      <label class="fl">Bối cảnh (chọn theo từng dự án — chưa khóa mặc định)</label>
+      <div class="segbtn">
+        <button class="${fm.mixSetting!=='indoor'?'active':''}" onclick="App.setFmt('mixSetting','outdoor'); App.renderOptionsOnly()">🌤 Ngoài trời</button>
+        <button class="${fm.mixSetting==='indoor'?'active':''}" onclick="App.setFmt('mixSetting','indoor'); App.renderOptionsOnly()">🏠 Trong phòng</button>
+      </div>
+      <p class="muted">Phối nhiều kiểu: SP chính của dự án = MÓN NEO, các ảnh SP đính kèm tiếp theo là MÓN PHỐI 1–3 theo thứ tự bộ. Đúng 3 bộ trong 1 clip, KHÔNG thoại, chuyển bộ bằng jump cut tại chỗ. Mỗi bộ có 1 ảnh mặc thử riêng đã duyệt mới gen video được.</p>`
       :`<p class="muted">Kiểu Nói: thoại 8–12 từ/câu, bắt buộc có câu về DỊP MẶC; CẤM nhắc size; KHÔNG thêm phụ kiện cho nhân vật. Số cảnh + thời lượng mỗi cảnh chỉnh ở mục "Kịch bản &amp; giọng" bên dưới.</p>`}`
   };
   z.innerHTML=`
@@ -2633,7 +2646,7 @@ function renderOptions(){
 
   <div class="card">
     <div class="sechead"><span class="secnum">${st.format==='review'?3:4}</span><span class="sectitle">Kịch bản & giọng</span>
-      <span class="secchip">${st.format==='fashion'? (fm.fashMode==='trans'?'Không thoại':'Có thoại') : (st.dialogue?'Có thoại':'Không thoại')}</span></div>
+      <span class="secchip">${st.format==='fashion'? (fm.fashMode==='talk'?'Có thoại':'Không thoại') : (st.dialogue?'Có thoại':'Không thoại')}</span></div>
     ${st.format!=='fashion'?`
     <label class="fl">Mẫu kịch bản</label>
     <div class="choicegrid">
@@ -2645,7 +2658,7 @@ function renderOptions(){
       <button class="${st.dialogue?'active':''}" onclick="App.setOptBool('dialogue',true)">Có thoại</button>
       <button class="${!st.dialogue?'active':''}" onclick="App.setOptBool('dialogue',false)">Không thoại</button>
     </div>`:''}
-    ${(st.format==='fashion'? fm.fashMode!=='trans' : st.dialogue)?`
+    ${(st.format==='fashion'? fm.fashMode==='talk' : st.dialogue)?`
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
       <div><label class="fl">Ngôn ngữ</label>
         <select onchange="App.setOpt('language',this.value)">${selOpts(LANGS,st.language)}</select></div>
@@ -2661,11 +2674,11 @@ function renderOptions(){
 
   <div class="card">
     <div class="sechead"><span class="secnum">${st.format==='review'?4:5}</span><span class="sectitle">Hình ảnh & số lượng</span>
-      <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
+      <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='mix'? ('3 bộ · '+(+fm.mixDur||8)+'s cả video · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
     ${st.format!=='fashion'?`
     <label class="fl">Số cảnh / video</label>
     <div class="segbtn">${[2,3,4,5].map(n=>`<button class="${st.scenes===n?'active':''}" onclick="App.setOptNum('scenes',${n})">${n} cảnh</button>`).join('')}</div>`:''}
-    ${(st.format==='fashion'&&fm.fashMode==='trans')?'':`
+    ${(st.format==='fashion'&&(fm.fashMode==='trans'||fm.fashMode==='mix'))?'':`
     <label class="fl">Thời lượng mỗi cảnh (8–15 giây)</label>
     <select onchange="App.setOptNum('sceneDur',this.value)">${[8,9,10,11,12,13,14,15].map(n=>`<option value="${n}" ${(+st.sceneDur||10)===n?'selected':''}>${n} giây / cảnh</option>`).join('')}</select>`}
     <label class="fl">Tỷ lệ khung hình</label>
@@ -3018,7 +3031,14 @@ Cảnh 2 (cận chất vải + chi tiết): "Chất vải mềm rủ không nhă
 Cảnh 3 (cử động thật + chốt dịp mặc; tóc buộc nửa đầu, makeup hồng đất, giữ nguyên cả 3 cảnh, KHÔNG phụ kiện): "Đi lại xoay người váy vẫn xòe đều không bị xoắn. Mặc đi tiệc nhẹ cuối tuần cũng rất là hợp luôn. Đi làm đi chơi đều hợp không kén dáng đâu nha."
 Nhận xét mẫu A: mỗi câu 1 thông tin kiểm chứng bằng mắt (form/vải/họa tiết/dịp mặc); có câu về DỊP MẶC; KHÔNG nhắc size; KHÔNG phụ kiện.
 [MẪU B — TRANSITION, không thoại] Cùng 1 mẫu váy 3 màu (kem/hồng/xanh), 2 scene gen riêng rồi nối: Scene 1 = 8 giây 7 multi-shot, Scene 2 = 10 giây 9 multi-shot, mỗi shot ~1,1–1,3 giây. Khóa khung mọi shot: cùng vị trí đứng, cùng khung toàn thân, cùng ánh sáng; tư thế khóa: chân trái bước trước nửa bước, tay trái chống hông, tay phải cầm túi. Đổi màu/bộ chỉ tại điểm có vật che ống kính hoặc chuyển động xoay. Multi-shot cuối Scene 1 (tư thế khóa, váy hồng) = multi-shot đầu Scene 2 (mở đúng khung nối đó). Phụ kiện đổi theo màu: váy kem → túi cói, tóc xõa; váy hồng → kính râm cầm tay, tóc buộc cao; váy xanh → mũ rộng vành, makeup cam đào.`;
-function fashionModeOf(st){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return fm.fashMode==='trans'? 'trans' : 'talk'; }
+function fashionModeOf(st){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return fm.fashMode==='trans'? 'trans' : fm.fashMode==='mix'? 'mix' : 'talk'; }
+function fashionMixDurOf(st){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return +fm.mixDur===10? 10 : 8; }
+function fashionMixWin(total, idx){ const w=(+total||8)/3; return { from:+(w*idx).toFixed(1), to:+(w*(idx+1)).toFixed(1), len:+w.toFixed(1) }; }
+function fashionMixShotsBad(scenes){ let tot=0; for(const sc of scenes){ const n=Array.isArray(sc.shots)? sc.shots.length : 0; if(n<2||n>3) return true; tot+=n; } return tot<6||tot>9; }
+function fashionSettingLawB(mode, st){
+  if(mode==='mix' && ((st.fmtStore&&st.fmtStore.fashion)||{}).mixSetting==='indoor') return ' BỐI CẢNH (theo lựa chọn của dự án): mọi prompt dùng ĐÚNG bối cảnh TRONG PHÒNG cố định theo profile.environment — cùng 1 không gian, cùng nền, cùng ánh sáng trong mọi bộ/cảnh; TUYỆT ĐỐI không đổi bối cảnh, không tự chuyển ra ngoài trời.';
+  return ' BỐI CẢNH NGOÀI TRỜI (BẮT BUỘC): mọi prompt đều đặt ở bối cảnh NGOÀI TRỜI — ghi rõ outdoor setting bằng tiếng Anh (outdoor street, sidewalk, outdoor café, park...), nhất quán với profile.environment và ảnh chuẩn; TUYỆT ĐỐI không bối cảnh trong nhà.';
+}
 function fashionDurOf(st, idx){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return idx===0? (+fm.transDur1||8) : (+fm.transDur2||10); }
 function fashionShotRule(dur){ return (+dur>=10)? {min:8, max:9} : {min:6, max:7}; }
 const FASHION_OCCASION_RE=/đi làm|đi chơi|đi tiệc|cà phê|cafe|dạo phố|du lịch|hẹn hò|đi biển|đám cưới|đi sự kiện|sự kiện|cuối tuần|mặc đi|đi ăn|đi dạo/i;
@@ -3041,6 +3061,18 @@ async function fashionCallA(prod, st){
       'CẤU TRÚC CẢNH mặc thử: cảnh 1 = toàn thân ở bối cảnh ngoài trời đã chốt, hook khoe form ngay 3 giây đầu; các cảnh giữa = cận chất vải/chi tiết + cử động thật; cảnh cuối = cử động thật (đi lại, xoay người) + chốt dịp mặc. Tóc + makeup: chọn 1 kiểu hợp bộ đồ, ghi rõ trong scene_script và GIỮ NGUYÊN trong mọi cảnh của bộ đó.',
       'Mỗi cảnh trả: purpose (nhãn ngắn), scene_script (tiếng Việt: khung hình, hành động, cử động — ghi rõ tóc/makeup), dialogue (nguyên văn), outfit (mô tả bộ đồ của cảnh theo đúng phiếu SP: màu, họa tiết, cổ, tay, dáng, độ dài), end_state (trạng thái cuối cảnh để cảnh sau nối tiếp).',
       'Trả về JSON THUẦN: {"spec":{"item":"loại đồ","colors":"các tên màu","pattern":"họa tiết","collar":"kiểu cổ","sleeves":"kiểu tay","shape":"dáng/form","length":"độ dài","material":"chất liệu"},"profile":{"character_lock":"English summary locking her face and body proportions from the character reference","environment":"bối cảnh NGOÀI TRỜI bằng tiếng Anh — MỘT không gian ngoài trời cố định hợp bộ đồ và dịp mặc (street, sidewalk, outdoor cafe, park...), bắt buộc có chữ outdoor","lighting":"ánh sáng","style":"phong cách"},"scenes":[{"purpose":"...","scene_script":"...","dialogue":"...","outfit":"...","end_state":"..."}]} — đúng '+n+' cảnh.'
+    ]).join('\n');
+  } else if(mode==='mix'){
+    const total=fashionMixDurOf(st); const w0=fashionMixWin(total,0), w1=fashionMixWin(total,1), w2=fashionMixWin(total,2);
+    const indoor=((st.fmtStore&&st.fmtStore.fashion)||{}).mixSetting==='indoor';
+    usr=head.concat([
+      'CHẾ ĐỘ: PHỐI NHIỀU KIỂU (Mix & Match) — KHÔNG thoại, nhạc trend. Video là 1 clip '+total+' giây gồm ĐÚNG 3 BỘ trang phục nối tiếp: giữ cố định 1 MÓN NEO (sản phẩm chính của dự án) và thay lần lượt 3 MÓN PHỐI — Bộ 1 = neo + món phối 1, Bộ 2 = neo + món phối 2, Bộ 3 = neo + món phối 3. Thông điệp của video là độ ĐA NĂNG của món neo: 1 món phối được 3 kiểu.',
+      'ĐẦU VÀO: ảnh sản phẩm đính kèm gồm món NEO + tối đa 3 MÓN PHỐI theo thứ tự ảnh. Bóc PHIẾU THÔNG SỐ RIÊNG cho TỪNG món: "spec" là phiếu của món NEO, "mix_items" là phiếu của từng món phối theo đúng thứ tự ảnh. Nếu thiếu ảnh món phối nào, tự đề xuất món phối basic dễ phối với món neo (màu trung tính) cho bộ đó và ghi rõ trong outfit — KHÔNG bịa chi tiết của các món đã có ảnh.',
+      indoor? 'BỐI CẢNH TRONG PHÒNG (theo lựa chọn của dự án — riêng kiểu Phối nhiều kiểu, bối cảnh chọn theo từng dự án, KHÔNG áp luật ngoài trời của 2 kiểu kia): 1 không gian trong phòng CỐ ĐỊNH cả video — nền gọn cố định (góc phòng nền trơn, phòng thay đồ sáng sạch), ánh sáng đều; profile.environment viết tiếng Anh mô tả đúng không gian trong phòng đó; nhân vật đứng giữa khung, toàn thân, cùng 1 vị trí trong mọi shot.'
+             : 'BỐI CẢNH NGOÀI TRỜI (theo lựa chọn của dự án): 1 không gian ngoài trời CỐ ĐỊNH cả video, hợp món neo (đường phố, vỉa hè, quán cà phê ngoài trời, công viên...); profile.environment viết tiếng Anh và có chữ outdoor; nhân vật đứng giữa khung, toàn thân, cùng 1 vị trí trong mọi shot.',
+      'CẤU TRÚC SHOT: Bộ 1 chiếm cửa sổ '+w0.from+'–'+w0.to+'s, Bộ 2 '+w1.from+'–'+w1.to+'s, Bộ 3 '+w2.from+'–'+w2.to+'s của clip. Mỗi bộ 2–3 shot (toàn video 6–9 shot); mốc giây trong mỗi bộ NỐI TIẾP phủ kín cửa sổ của bộ. MỌI shot đều KHÓA KHUNG: nhân vật đứng GIỮA KHUNG, TOÀN THÂN, cùng vị trí đứng, cùng khoảng cách camera, cùng ánh sáng — chỉ trang phục thay đổi. Trong 1 bộ: shot 1 đứng thẳng khoe trọn bộ; shot 2 xoay lưng hoặc bước gần camera; shot 3 (nếu có) thêm 1–2 động tác tạo dáng. Chuyển bộ = JUMP CUT TẠI CHỖ theo nhịp nhạc — TUYỆT ĐỐI KHÔNG vật che ống kính, KHÔNG chuyển động xoay biến hình, KHÔNG khung nối giữa các bộ như Transition. MÓN NEO phải GIỐNG HỆT trong cả 3 bộ (cùng món, cùng màu, cùng cách mặc). Phụ kiện (túi, giày, kính...) chỉ ĐƯỢC thêm từ BỘ 2 trở đi, ghi rõ trong desc của shot — BỘ 1 KHÔNG phụ kiện. Tóc + makeup ĐƯỢC đổi theo từng bộ, ghi rõ ở cấp scene (hair_makeup).',
+      'Mỗi scene trả: purpose (nhãn ngắn dạng "Bộ 1 — neo + món phối 1"), outfit (bộ đồ của scene theo đúng phiếu: món neo + món phối của bộ), hair_makeup (tóc + makeup của bộ), shots: mảng {"span":"mốc giây TUYỆT ĐỐI trong clip","desc":"mô tả shot: tư thế, hành động, bộ đồ đang mặc, phụ kiện nếu có"} — span của Bộ 1 bắt đầu từ '+w0.from+'s, Bộ 2 từ '+w1.from+'s, Bộ 3 từ '+w2.from+'s và nối tiếp phủ kín cửa sổ của bộ, end_state.',
+      'Trả về JSON THUẦN: {"spec":{"item":"loại đồ của NEO","colors":"...","pattern":"...","collar":"...","sleeves":"...","shape":"...","length":"...","material":"..."},"mix_items":[{"item":"loại đồ món phối 1","colors":"..."},{"item":"món phối 2","colors":"..."},{"item":"món phối 3","colors":"..."}],"profile":{"character_lock":"English summary locking her face and body proportions from the character reference","environment":"bối cảnh cố định của video theo lựa chọn dự án, viết tiếng Anh","lighting":"ánh sáng","style":"phong cách"},"scenes":[{"purpose":"...","outfit":"...","hair_makeup":"...","shots":[{"span":"...","desc":"..."}],"end_state":"..."},{"purpose":"...","outfit":"...","hair_makeup":"...","shots":[...],"end_state":"..."},{"purpose":"...","outfit":"...","hair_makeup":"...","shots":[...],"end_state":"..."}]} — đúng 3 scene.'
     ]).join('\n');
   } else {
     const d1=fashionDurOf(st,0), d2=fashionDurOf(st,1); const r1=fashionShotRule(d1), r2=fashionShotRule(d2);
@@ -3126,6 +3158,34 @@ async function fashionGateTrans(scenes, st, prod){
   }
   if(!fixed){ scenes.forEach(sc=>{ sc.fashionFlag=true; }); toast('Chốt thời trang: bảng shot transition chưa đạt chuẩn (mật độ / khung nối) — đã gắn cờ ⚠ để m quyết', 7000); }
 }
+async function fashionRepairMix(prod, st, scenes, problem){
+  const total=fashionMixDurOf(st); const w0=fashionMixWin(total,0), w1=fashionMixWin(total,1), w2=fashionMixWin(total,2);
+  const sys='Bạn là đạo diễn thời trang TikTok chuyên video phối đồ. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
+  const usr=[ 'CHỐT SHOT PHỐI ĐỒ — sửa BẢNG SHOT của video PHỐI NHIỀU KIỂU (1 món neo + 3 món phối = 3 bộ trong 1 clip '+total+' giây, KHÔNG thoại) cho sản phẩm neo: '+(prod.name||''),
+    'Vấn đề phải sửa: '+problem,
+    'Bảng hiện tại: '+JSON.stringify(scenes.map(s=>({ purpose:s.purpose, outfit:s.outfit, shots:s.shots }))),
+    'LUẬT: đúng 3 bộ; Bộ 1 cửa sổ '+w0.from+'–'+w0.to+'s, Bộ 2 '+w1.from+'–'+w1.to+'s, Bộ 3 '+w2.from+'–'+w2.to+'s; mỗi bộ 2–3 shot, toàn video 6–9 shot; mốc giây nối tiếp phủ kín cửa sổ của bộ; MỌI shot khóa khung — nhân vật giữa khung, toàn thân, cùng vị trí, cùng khoảng cách camera, cùng ánh sáng; chuyển bộ CHỈ bằng jump cut tại chỗ — TUYỆT ĐỐI không vật che ống kính, không xoay biến hình, không khung nối; món neo giống hệt trong cả 3 bộ; phụ kiện chỉ từ Bộ 2; giữ nguyên các bộ đồ và phụ kiện đã có.',
+    'Chỉ trả về JSON: {"scenes":[{"shots":[{"span":"...","desc":"..."}]},{"shots":[...]},{"shots":[...]}]}' ].join('\n');
+  const data=await aiChat([{role:'system',content:sys},{role:'user',content:usr}], { json:true });
+  const text=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+  const o=parseLooseJSON(text);
+  return (o && Array.isArray(o.scenes))? o.scenes : null;
+}
+async function fashionGateMix(scenes, st, prod){
+  const badAll=()=> fashionMixShotsBad(scenes);
+  if(!badAll()) return;
+  let fixed=false;
+  for(let round=0; round<2 && !fixed; round++){
+    let tot=0; scenes.forEach(sc=>{ tot+=(sc.shots||[]).length; });
+    const probs=['bảng shot phối đồ chưa đạt chuẩn: mỗi bộ cần 2–3 shot và toàn video 6–9 shot (hiện tại từng bộ: '+scenes.map(sc=> (sc.shots||[]).length).join('/')+', tổng '+tot+' shot)'];
+    let rep2=null;
+    try{ rep2=await fashionRepairMix(prod, st, scenes, probs.join('; ')); }catch(e){ rep2=null; break; }
+    if(!rep2) break;
+    rep2.forEach((rs,i)=>{ if(scenes[i] && Array.isArray(rs.shots) && rs.shots.length) scenes[i].shots=rs.shots.map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||'') })); });
+    fixed=!badAll();
+  }
+  if(!fixed){ scenes.forEach(sc=>{ sc.fashionFlag=true; }); toast('Chốt thời trang: bảng shot phối nhiều kiểu chưa đạt chuẩn (mỗi bộ 2–3 shot, tổng 6–9 shot) — đã gắn cờ ⚠ để m quyết', 7000); }
+}
 async function fashionCallB1(prod, st, a){
   const mode=fashionModeOf(st);
   const sys='Bạn viết prompt gen ẢNH tiếng Anh cho video thời trang. Chỉ trả JSON thuần, không markdown.';
@@ -3133,8 +3193,8 @@ async function fashionCallB1(prod, st, a){
     'PHIẾU THÔNG SỐ SP (nguồn sự thật duy nhất về trang phục): '+JSON.stringify(a.spec||{}),
     'PROFILE: '+JSON.stringify(a.profile||{}),
     'CÁC CẢNH:\n'+a.scenes.map((s,i)=> 'Cảnh '+(i+1)+': '+(s.purpose||'')+' | Bộ đồ: '+(s.outfit||'')+' | Kịch bản: '+(s.scene_script||'')).join('\n'),
-    'LUẬT B1 — mỗi kf_prompt viết bằng TIẾNG ANH 100% (toàn bộ prompt — khối khóa, tóc/makeup, bối cảnh, tư thế — đều tiếng Anh, không lẫn một từ tiếng Việt nào) và PHẢI chứa nguyên văn 2 khối khóa sau (điền đúng nội dung): (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ) — trang phục được khóa bằng ẢNH SP THAM CHIẾU, không khóa bằng chữ; phiếu SP chỉ để m hiểu sản phẩm khi viết các phần còn lại của prompt. Ngoài 2 khối: ghi rõ kiểu tóc + tông makeup của bộ (nhất quán trong các shot của cùng 1 bộ), tư thế/khoảnh khắc mở đầu của cảnh, bối cảnh cố định theo profile, ánh sáng, phong cách ảnh UGC chụp điện thoại chân thực. '+(mode==='talk'? 'TUYỆT ĐỐI không phụ kiện: không túi xách, không kính, không mũ, không trang sức trong ảnh.' : 'Phụ kiện (nếu scene có) ghi rõ đúng phụ kiện của đoạn mở đầu scene.')+' Không chữ, không logo mới, không watermark. BỐI CẢNH NGOÀI TRỜI (BẮT BUỘC): mọi kf_prompt và anchor_prompt đều đặt ở bối cảnh NGOÀI TRỜI — ghi rõ outdoor setting bằng tiếng Anh (outdoor street, sidewalk, outdoor café, park...), nhất quán với profile.environment; TUYỆT ĐỐI không bối cảnh trong nhà.',
-    'anchor_prompt: prompt TIẾNG ANH tạo ẢNH MẶC THỬ NỀN của cả video (nhân vật mặc bộ đồ của cảnh 1, toàn thân trước bối cảnh cố định) — cũng chứa CHARACTER LOCK + OUTFIT LOCK nguyên văn như trên; ảnh này làm khung neo mặt/dáng/trang phục cho mọi cảnh.',
+    'LUẬT B1 — mỗi kf_prompt viết bằng TIẾNG ANH 100% (toàn bộ prompt — khối khóa, tóc/makeup, bối cảnh, tư thế — đều tiếng Anh, không lẫn một từ tiếng Việt nào) và PHẢI chứa nguyên văn 2 khối khóa sau (điền đúng nội dung): (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ) — trang phục được khóa bằng ẢNH SP THAM CHIẾU, không khóa bằng chữ; phiếu SP chỉ để m hiểu sản phẩm khi viết các phần còn lại của prompt. Ngoài 2 khối: ghi rõ kiểu tóc + tông makeup của bộ (nhất quán trong các shot của cùng 1 bộ), tư thế/khoảnh khắc mở đầu của cảnh, bối cảnh cố định theo profile, ánh sáng, phong cách ảnh UGC chụp điện thoại chân thực. '+(mode==='talk'? 'TUYỆT ĐỐI không phụ kiện: không túi xách, không kính, không mũ, không trang sức trong ảnh.' : mode==='mix'? 'Phụ kiện theo đúng kịch bản của bộ: BỘ 1 KHÔNG phụ kiện; từ BỘ 2 mới thêm phụ kiện như kịch bản ghi.' : 'Phụ kiện (nếu scene có) ghi rõ đúng phụ kiện của đoạn mở đầu scene.')+' Không chữ, không logo mới, không watermark.'+fashionSettingLawB(mode, st),
+    'anchor_prompt: prompt TIẾNG ANH tạo ẢNH MẶC THỬ NỀN của cả video (nhân vật mặc bộ đồ của cảnh 1, toàn thân trước bối cảnh cố định) — cũng chứa CHARACTER LOCK + OUTFIT LOCK nguyên văn như trên; ảnh này làm khung neo mặt/dáng/trang phục cho mọi cảnh.'+(mode==='mix'? ' Riêng kiểu PHỐI NHIỀU KIỂU: mỗi kf_prompt là ảnh mặc thử RIÊNG của ĐÚNG bộ của cảnh đó (món NEO + món phối của cảnh, tóc/makeup theo hair_makeup của cảnh, đứng thẳng toàn thân giữa khung khoe trọn bộ) và MÓN NEO phải GIỐNG HỆT nhau trong cả 3 ảnh — cùng khóa bằng ảnh SP của món neo; anchor_prompt = ảnh mặc thử của BỘ 1 (neo + món phối 1).' : ''),
     'Trả về JSON THUẦN: {"anchor_prompt":"...","prompts":[{"kf_prompt":"..."}]} — đúng '+a.scenes.length+' mục, theo thứ tự cảnh.' ].join('\n');
   return askChatJSON(sys, usr);
 }
@@ -3146,8 +3206,8 @@ async function fashionCallB2(prod, st, a){
     'PROFILE: '+JSON.stringify(a.profile||{}),
     'Giọng thoại đã chốt: '+vc.gender+', '+vc.region+' (giọng '+vc.area+'), cảm xúc: '+(vc.emotion||'tự nhiên, giàu năng lượng')+'.',
     'CÁC CẢNH ĐÃ CHỐT:\n'+a.scenes.map((s,i)=> 'Cảnh '+(i+1)+' ('+(s.dur||st.sceneDur||10)+' giây):\n- Mục đích: '+(s.purpose||'')+'\n- Kịch bản/bảng shot: '+(s.scene_script||'')+(mode==='talk'? '\n- Lời thoại (nhúng NGUYÊN VĂN vào vid_prompt, không sửa một chữ): '+s.dialogue : '')+'\n- Trạng thái cuối cảnh: '+(s.end_state||'')).join('\n'),
-    'LUẬT B2 — mỗi vid_prompt viết bằng TIẾNG ANH 100% ở toàn bộ phần KHUNG (khối khóa, timeline, ghi chú camera) — phần tiếng Việt DUY NHẤT được phép là lời thoại nguyên văn nhúng trong timeline — và PHẢI chứa nguyên văn các khối: (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." và ghi rõ kiểu tóc + makeup của bộ trong cảnh. (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." — khối này ghi ĐÚNG 1 LẦN ở đầu prompt; TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt hay vào timeline dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ trong bất kỳ shot nào) — trang phục được khóa bằng ẢNH SP THAM CHIẾU + ẢNH CHUẨN, không khóa bằng chữ. (3) "CAMERA LOCK — JUMP CUTS ONLY: every shot is filmed with a STATIC, locked-off camera at one fixed angle and one fixed framing; the camera NEVER moves inside a shot — no push-in, no slow zoom, no dolly, no pan, no tracking, no handheld drift. Every change of angle or framing happens as a hard JUMP CUT to a new static shot." (4) TIMELINE CHI TIẾT: từng shot đúng 1 dòng "<từ giây>–<đến giây>s — Shot <số>: <khung hình + hành động> | Camera: <góc máy cố định — jump cut> | '+(mode==='talk'? 'Dialogue: <phần thoại nguyên văn tiếng Việt của shot>' : 'nhạc trend, không thoại')+'", các khoảng giây cộng dồn đúng bằng thời lượng cảnh.'+(mode==='talk'? ' (5) "VOICE PROFILE: the woman speaks VIETNAMESE with this exact voice — gender, regional accent and emotion filled in English from the Giọng thoại đã chốt line; she sounds like an adult woman; natural, lively delivery like a real TikTok fashion reviewer — never flat, never robotic, never monotone." + khối "VOICE COMPLETION (mandatory): the woman starts speaking immediately at second 0 with the exact first word of the dialogue, adjusts her pace so the ENTIRE dialogue finishes exactly by the final second of this clip, with NO silent empty tail; every word spoken exactly once, in order." — nhúng NGUYÊN VĂN toàn bộ dialogue của cảnh vào vid_prompt. Kiểu Nói TUYỆT ĐỐI không phụ kiện trong mọi shot.' : ' (5) TRANSITION: timeline bám ĐÚNG bảng multi-shot đã chốt (đúng số shot, đúng mốc giây); đổi bộ/màu CHỈ tại shot có vật che ống kính hoặc chuyển động xoay; phụ kiện ghi rõ theo từng đoạn/bộ và không tự nhảy giữa các shot trong cùng đoạn; scene 2 phải MỞ ĐÚNG khung nối — shot đầu của scene 2 giống hệt shot cuối của scene 1 (cùng tư thế khóa, cùng bộ đồ, cùng khung hình).'),
-    'BỐI CẢNH NGOÀI TRỜI (BẮT BUỘC): mọi vid_prompt đều ghi rõ bối cảnh NGOÀI TRỜI bằng tiếng Anh (outdoor setting — street, sidewalk, outdoor café, park...), nhất quán với ảnh chuẩn và profile.environment; TUYỆT ĐỐI không bối cảnh trong nhà.',
+    'LUẬT B2 — mỗi vid_prompt viết bằng TIẾNG ANH 100% ở toàn bộ phần KHUNG (khối khóa, timeline, ghi chú camera) — phần tiếng Việt DUY NHẤT được phép là lời thoại nguyên văn nhúng trong timeline — và PHẢI chứa nguyên văn các khối: (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." và ghi rõ kiểu tóc + makeup của bộ trong cảnh. (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." — khối này ghi ĐÚNG 1 LẦN ở đầu prompt; TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt hay vào timeline dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ trong bất kỳ shot nào) — trang phục được khóa bằng ẢNH SP THAM CHIẾU + ẢNH CHUẨN, không khóa bằng chữ. (3) "CAMERA LOCK — JUMP CUTS ONLY: every shot is filmed with a STATIC, locked-off camera at one fixed angle and one fixed framing; the camera NEVER moves inside a shot — no push-in, no slow zoom, no dolly, no pan, no tracking, no handheld drift. Every change of angle or framing happens as a hard JUMP CUT to a new static shot." (4) TIMELINE CHI TIẾT: từng shot đúng 1 dòng "<từ giây>–<đến giây>s — Shot <số>: <khung hình + hành động> | Camera: <góc máy cố định — jump cut> | '+(mode==='talk'? 'Dialogue: <phần thoại nguyên văn tiếng Việt của shot>' : 'nhạc trend, không thoại')+'", các khoảng giây cộng dồn đúng bằng thời lượng cảnh.'+(mode==='mix'? ' RIÊNG PHỐI NHIỀU KIỂU: mốc giây trong timeline là mốc TUYỆT ĐỐI trong clip theo cửa sổ của bộ đã chốt trong kịch bản (Bộ 1 bắt đầu 0.0s, Bộ 2 và Bộ 3 nối tiếp đúng cửa sổ) — giữ nguyên span đã chốt, không dồn mốc về 0.' : '')+(mode==='talk'? ' (5) "VOICE PROFILE: the woman speaks VIETNAMESE with this exact voice — gender, regional accent and emotion filled in English from the Giọng thoại đã chốt line; she sounds like an adult woman; natural, lively delivery like a real TikTok fashion reviewer — never flat, never robotic, never monotone." + khối "VOICE COMPLETION (mandatory): the woman starts speaking immediately at second 0 with the exact first word of the dialogue, adjusts her pace so the ENTIRE dialogue finishes exactly by the final second of this clip, with NO silent empty tail; every word spoken exactly once, in order." — nhúng NGUYÊN VĂN toàn bộ dialogue của cảnh vào vid_prompt. Kiểu Nói TUYỆT ĐỐI không phụ kiện trong mọi shot.' : mode==='mix'? ' (5) PHỐI NHIỀU KIỂU: timeline bám ĐÚNG bảng shot đã chốt của bộ (đúng số shot, đúng mốc giây cửa sổ của bộ trong clip); MỌI shot nhân vật đứng GIỮA KHUNG, TOÀN THÂN, khung hình tĩnh cố định y hệt nhau suốt video; prompt của cảnh này tham chiếu ảnh mặc thử của ĐÚNG bộ này — OUTFIT LOCK khóa theo ảnh mặc thử đó; đổi bộ CHỈ bằng JUMP CUT tại chỗ ở ranh giới giữa các bộ — TUYỆT ĐỐI KHÔNG vật che ống kính, KHÔNG xoay biến hình, KHÔNG khung nối như Transition; phụ kiện theo đúng kịch bản của bộ (bộ 1 không phụ kiện, từ bộ 2 mới có); nhạc trend, không thoại, không VOICE PROFILE.' : ' (5) TRANSITION: timeline bám ĐÚNG bảng multi-shot đã chốt (đúng số shot, đúng mốc giây); đổi bộ/màu CHỈ tại shot có vật che ống kính hoặc chuyển động xoay; phụ kiện ghi rõ theo từng đoạn/bộ và không tự nhảy giữa các shot trong cùng đoạn; scene 2 phải MỞ ĐÚNG khung nối — shot đầu của scene 2 giống hệt shot cuối của scene 1 (cùng tư thế khóa, cùng bộ đồ, cùng khung hình).'),
+    fashionSettingLawB(mode, st),
     'Trả về JSON THUẦN: {"prompts":[{"vid_prompt":"..."}]} — đúng '+a.scenes.length+' mục, theo thứ tự cảnh.' ].join('\n');
   return askChatJSON(sys, usr);
 }
@@ -3166,6 +3226,15 @@ async function genScriptFashion(prod, st){
       scenes.push({ purpose:String(s.purpose||('Cảnh '+(i+1))), scene_script:String(s.scene_script||''), dialogue:String(s.dialogue||''), end_state:String(s.end_state||''), prev_end_state:prevEnd, kf_prompt:'', sb_prompt:'', vid_prompt:'', dur:+st.sceneDur||10, outfit:String(s.outfit||'') });
       prevEnd=String(s.end_state||''); }
     await fashionGateTalk(scenes, st, prod);
+  } else if(mode==='mix'){
+    let prevEnd=''; const total=fashionMixDurOf(st);
+    a.scenes.slice(0,3).forEach((s,i)=>{ const win=fashionMixWin(total,i);
+      const shots=(Array.isArray(s.shots)? s.shots : []).map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||'') }));
+      scenes.push({ purpose:String(s.purpose||('Bộ '+(i+1))), scene_script:'', dialogue:'', end_state:String(s.end_state||''), prev_end_state:prevEnd, kf_prompt:'', sb_prompt:'', vid_prompt:'', dur:win.len, shots, outfit:String(s.outfit||''), hair_makeup:String(s.hair_makeup||'') });
+      prevEnd=String(s.end_state||''); });
+    if(scenes.length<3) return null;
+    await fashionGateMix(scenes, st, prod);
+    scenes.forEach((sc,i)=>{ const win=fashionMixWin(total,i); sc.scene_script='BỘ '+(i+1)+'/3 — cửa sổ '+win.from+'–'+win.to+'s của clip '+total+'s'+(sc.outfit? ' · Bộ: '+sc.outfit : '')+(sc.hair_makeup? ' · Tóc/makeup: '+sc.hair_makeup : '')+':\n'+sc.shots.map((sh,k)=> (k+1)+'. '+(sh.span||'')+' — '+(sh.desc||'')).join('\n'); });
   } else {
     let prevEnd='';
     a.scenes.slice(0,2).forEach((s,i)=>{ const dur=fashionDurOf(st,i);
@@ -3177,6 +3246,7 @@ async function genScriptFashion(prod, st){
     scenes.forEach(sc=>{ sc.scene_script='BẢNG MULTI-SHOT — '+sc.dur+' giây'+(sc.outfit? ' · Bộ mở đầu: '+sc.outfit : '')+(sc.hair_makeup? ' · Tóc/makeup: '+sc.hair_makeup : '')+':\n'+sc.shots.map((sh,k)=> (k+1)+'. '+(sh.span||'')+' — '+(sh.desc||'')).join('\n'); });
   }
   const profile=Object.assign({}, a.profile||{}, { fashionMode:mode, specSheet:a.spec||null });
+  if(mode==='mix') profile.mixItems=Array.isArray(a.mix_items)? a.mix_items : null;
   const ctx={ spec:a.spec||{}, profile:a.profile||{}, scenes };
   let b1=await fashionCallB1(prod, st, ctx); if(!b1) b1=await fashionCallB1(prod, st, ctx);
   let b2=await fashionCallB2(prod, st, ctx); if(!b2) b2=await fashionCallB2(prod, st, ctx);
@@ -3269,7 +3339,7 @@ function createAutoProject(prod, st, version){
     exprText: emotionText(st), retryLimit: st.retry,
     fmtKind: st.format, boardMode: st.format==='fashion'? 'kf' : (st.boardMode==='board'?'board':'kf'), noPrice: !!st.noPrice, idea: prod.note||'', category: prod.category||'', sceneDur: st.sceneDur||10, stylePara:'', caption:'', assembly:Object.assign({}, ASM_DEFAULTS),
     segments:[], createdAt:Date.now(), auto:true };
-  const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : st.scenes;
+  const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='mix')? 3 : st.scenes;
   for(let i=0;i<nSegF;i++) p.segments.push(newSegment(i));
   S.projects.unshift(p); return p;
 }
@@ -3643,7 +3713,8 @@ function fixMojibake(s){
 async function genCaption(){
   const p=activeProject(); if(!p) return; toast('AI đang viết caption...');
   const ctx=['Sản phẩm: '+(p.product||p.name), p.category? 'Loại sản phẩm: '+p.category : '', p.points? 'Điểm bán hàng: '+p.points : '',
-    'Lời thoại các cảnh: '+p.segments.map(s=>s.dialogue).filter(Boolean).join(' / ')].filter(Boolean).join('\n');
+    'Lời thoại các cảnh: '+p.segments.map(s=>s.dialogue).filter(Boolean).join(' / '),
+    (p.script2&&p.script2.profile&&p.script2.profile.fashionMode==='mix')? 'ĐÂY LÀ VIDEO THỜI TRANG PHỐI NHIỀU KIỂU (1 món neo phối thành 3 bộ khác nhau): tiêu đề BẮT BUỘC chứa thông điệp ĐA NĂNG của món neo theo hướng "1 <loại món neo> phối 3 kiểu" (ví dụ: "1 chân váy phối 3 kiểu") — vẫn khoảng 5 từ và giữ đúng cấu trúc 2 dòng.' : ''].filter(Boolean).join('\n');
   try{
     const data=await aiChat([
         {role:'system',content:'Bạn viết caption đăng TikTok/Reels cho video affiliate. CẤU TRÚC BẮT BUỘC — CHỈ 2 DÒNG: dòng 1 là TIÊU ĐỀ giật tít khoảng 5 từ (4–6 từ) liên quan trực tiếp tới sản phẩm, đánh mạnh tâm lý tò mò / sợ bỏ lỡ, không chứa hashtag; dòng 2 là ĐÚNG 5 hashtag liên quan nhất tới sản phẩm và loại sản phẩm. KHÔNG viết thêm bất kỳ câu mô tả nào khác. Chỉ trả caption, không giải thích.'},
