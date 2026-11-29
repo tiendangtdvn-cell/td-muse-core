@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.50</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.51</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1240,7 +1240,14 @@ async function startImageTask(proj,seg,fromRetry){
   try{
     /* V10.15 (TD chốt): có ẢNH CHUẨN thì keyframe chỉ bám [ảnh chuẩn + ảnh SP] — khoá 100% mặt/tóc/trang phục/bối cảnh, chỉ đổi tư thế/hành động/biểu cảm theo cảnh. Chưa có ảnh chuẩn thì giữ đường cũ (ảnh nhân vật + SP + nối khung cuối + neo keyframe cảnh 1). */
     let imgs, kfPrompt=(seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg);
-    if(proj.anchorImg){
+    if(segUsesOwnImg(proj, seg)){
+      /* V10.51: ảnh mặc thử RIÊNG của bộ — bám ảnh nhân vật + ảnh SP của ĐÚNG bộ này (Phối: món neo + món phối của bộ; Transition bộ mở đầu: các ảnh SP mang bộ mở đầu), TUYỆT ĐỐI không lấy ảnh chuẩn (là bộ khác) làm nền. */
+      const sidx=proj.segments.indexOf(seg);
+      let pimgs;
+      if(fashionModeOfProj(proj)==='mix'){ pimgs=[proj.refsProd[0], proj.refsProd[sidx+1]].filter(Boolean); }
+      else { pimgs=proj.refsProd.slice(0,3); }
+      imgs=[...proj.refsChar.slice(0,1), ...pimgs];
+    } else if(proj.anchorImg){
       let anchorRefK=proj.anchorImg;
       if(!anchorRefK.startsWith('data:')){ try{ anchorRefK=await urlToDataURI(anchorRefK); }catch(e){} }
       imgs=[anchorRefK, ...proj.refsProd.slice(0,2)];
@@ -1265,13 +1272,17 @@ async function startImageTask(proj,seg,fromRetry){
 }
 async function startVideoTask(proj,seg,fromRetry){
   const anchorDirect=(proj.fmtKind==='fashion' || proj.boardMode!=='board') && (proj.charMode||'review')!=='none'; /* V10.47 (TD chốt 28/11): thời trang + chế độ keyframe — video dùng thẳng ẢNH CHUẨN đã duyệt, bỏ hẳn khâu keyframe/storyboard theo scene */
-  if(anchorDirect){ if(!(proj.anchorImg && proj.anchorApproved)){ toast('Cần tạo và duyệt ảnh chuẩn trước — luồng này gen video thẳng từ ảnh chuẩn'); return; } }
+  const ownImg=segUsesOwnImg(proj,seg); /* V10.51 (Hướng A): đoạn có ẢNH MẶC THỬ RIÊNG (Transition đoạn 1 + mọi bộ của Phối) — video bám đúng ảnh riêng đó, không dùng ảnh chuẩn */
+  if(ownImg){ if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Bộ này chưa có ảnh mặc thử được duyệt — gen và duyệt ảnh mặc thử riêng của bộ này trước'); return; } }
+  else if(anchorDirect){ if(!(proj.anchorImg && proj.anchorApproved)){ toast('Cần tạo và duyệt ảnh chuẩn trước — luồng này gen video thẳng từ ảnh chuẩn'); return; } }
   else if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Đoạn này chưa có keyframe được duyệt'); return; }
   if(!fromRetry){ seg.vid.autoRetries=0; seg.vid.autoNextAt=0; }
   if(!fromRetry && ['queued','processing'].includes(seg.vid.status)){ toast('Đoạn này đang gen video rồi — phải chờ xong hoặc lỗi hẳn mới gen lại được (chống gen trùng)'); return; }
   seg.vid.status='queued'; seg.vid.error=''; seg.vid.progress=0; save(); renderProductionZone(); requestWake();
   try{
-    const kfData= anchorDirect? await urlToDataURI(proj.anchorImg) : await urlToDataURI(seg.kf.url); /* V10.47: luồng anchor-direct lấy ẢNH CHUẨN làm ảnh chính cho video */
+    const kfData= ownImg? await urlToDataURI(seg.kf.url) : anchorDirect? await urlToDataURI(proj.anchorImg) : await urlToDataURI(seg.kf.url); /* V10.51: đoạn có ảnh riêng thì lấy đúng ảnh mặc thử của bộ đó; V10.47: luồng anchor-direct lấy ẢNH CHUẨN làm ảnh chính cho video */
+    const genDur= fashionModeOfProj(proj)==='mix'? MIX_GEN_DUR : (seg.dur||proj.sceneDur||10); /* V10.51: Phối gen 5 giây/đoạn rồi ghép lấy lát ổn định ở đuôi clip; các kiểu khác giữ đúng thời lượng cảnh */
+    seg.vid.genDur=genDur; save();
     const idx=proj.segments.indexOf(seg);
     seg.vid.engine=flowCfg().engVideo;
     const isBoardVid= proj.fmtKind!=='fashion' && proj.boardMode==='board' && seg.board && seg.board.url;
@@ -1295,7 +1306,7 @@ async function startVideoTask(proj,seg,fromRetry){
       seg.vid.status='processing'; save(); renderProductionZone();
       let furl;
       try{
-        furl=await flowGenGuarded('video', effVP, vimgs, proj.ratio, id=>{ seg.vid.flowTaskId=id; save(); }, seg.dur||proj.sceneDur||10, proj, seg);
+        furl=await flowGenGuarded('video', effVP, vimgs, proj.ratio, id=>{ seg.vid.flowTaskId=id; save(); }, genDur, proj, seg);
       }catch(e){
         /* V10.36 (TD chốt 25/11): prompt đã sửa + gen lại vẫn dính lọc người → khả năng cao chính SHEET tham chiếu bị chấm → tự gen lại storyboard đúng 1 lần rồi gen lại video bằng sheet mới + prompt đã sửa. */
         if(!isBoardVid || !isPolicyError(e && e.message)) throw e;
@@ -1307,7 +1318,7 @@ async function startVideoTask(proj,seg,fromRetry){
         const vimgs2=[ sheetRef2.startsWith('data:') ? sheetRef2 : await urlToDataURI(sheetRef2) ];
         if(seg.promptVid && seg.promptVid.trim()) effVP=seg.promptVid;
         try{
-          furl=await flowGenGuarded('video', effVP, vimgs2, proj.ratio, id=>{ seg.vid.flowTaskId=id; save(); }, seg.dur||proj.sceneDur||10, proj, seg);
+          furl=await flowGenGuarded('video', effVP, vimgs2, proj.ratio, id=>{ seg.vid.flowTaskId=id; save(); }, genDur, proj, seg);
         }catch(e2){
           /* V10.37 (kiểm chứng thật 26/11): sheet mới NGUYÊN TẤM vẫn dính lọc người nổi tiếng → nấc cuối: chỉ gửi PANEL 1 (ô đầu của sheet) + prompt đầy đủ. Lượt test tay: prompt Đoạn 3 nguyên văn + panel 1 → completed ~84s, trong khi cả sheet fail 8 lần. Lượt cuối dùng flowGen thẳng, không qua lớp sửa prompt nữa, để không lặp vòng sửa. */
           if(!isPolicyError(e2 && e2.message)) throw e2;
@@ -1318,7 +1329,7 @@ async function startVideoTask(proj,seg,fromRetry){
           if(!p1ref) throw e2;
           seg.vid.panel1=true; save();
           toast('⚠️ Cả sheet vẫn bị lọc người — app chuyển nấc cuối: chỉ gửi panel 1 + prompt đầy đủ', 6000);
-          furl=await flowGen('video', effVP, [p1ref], proj.ratio, id=>{ seg.vid.flowTaskId=id; save(); }, seg.dur||proj.sceneDur||10);
+          furl=await flowGen('video', effVP, [p1ref], proj.ratio, id=>{ seg.vid.flowTaskId=id; save(); }, genDur);
         }
       }
       const okImp=await importFlowClip(proj,seg,furl);
@@ -1326,7 +1337,7 @@ async function startVideoTask(proj,seg,fromRetry){
       toast(okImp? 'Video (Flow) xong — đã nhập kho, ghép trong app được: '+seg.title : 'Video (Flow) xong — chưa nhập kho được nên ghép ở CapCut: '+seg.title); return;
     }
     const data=await api('/v1/videos',{method:'POST', body:JSON.stringify({
-      prompt:effVP, model:'muse-video', aspect_ratio:proj.ratio, duration:seg.dur||proj.sceneDur||10,
+      prompt:effVP, model:'muse-video', aspect_ratio:proj.ratio, duration:genDur,
       images: vimgs })});
     seg.vid.taskId=data.id||data.task_id; seg.vid.status='processing'; seg.vid.progress=data.progress||10;
     save(); renderProductionZone(); pollTask('video',proj.id,seg.id);
@@ -1667,28 +1678,29 @@ function sceneTextHTML(p,s,si){
 /* V10.40: thẻ HÌNH của scene — trạng thái, nút gen/duyệt theo cảnh, tiến độ và khung preview; nằm ở dải preview cuối mục 2 theo thứ tự TD chốt (chữ -> model -> nút -> preview). */
 function sceneMediaHTML(p,s,si){
   const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.47 */
+  const ownImg=segUsesOwnImg(p,s); /* V10.51: đoạn có ảnh mặc thử riêng (Transition đoạn 1, mọi bộ của Phối) */
   const isBoard=p.boardMode==='board'&&!anchorDirect;
   const busyK=['queued','processing'].includes(s.kf.status);
   const b98=s.board||{status:'idle',url:'',panels:[],approved:false,error:''};
-  const leftUrl= isBoard? (b98.url||s.kf.url||'') : anchorDirect? (p.anchorImg||'') : (s.kf.url||'');
-  const awaitAppr= anchorDirect? false : isBoard? (b98.status==='done' && !b98.approved) : (s.kf.status==='done' && !s.kf.approved);
+  const leftUrl= isBoard? (b98.url||s.kf.url||'') : ownImg? (s.kf.url||'') : anchorDirect? (p.anchorImg||'') : (s.kf.url||'');
+  const awaitAppr= ownImg? (s.kf.status==='done' && !s.kf.approved) : anchorDirect? false : isBoard? (b98.status==='done' && !b98.approved) : (s.kf.status==='done' && !s.kf.approved);
   const qact= awaitAppr? '<div class="qact"><button class="qbtn ok" onclick="App.'+(isBoard?'approveBoard':'approveKeyframe')+'(\''+s.id+'\')">✓ Duyệt</button><button class="qbtn" onclick="App.'+(isBoard?'genBoard':'genKeyframe')+'(\''+s.id+'\')">↻ Gen lại</button></div>' : '';
-  const leftCell= '<div class="stagecell"><div class="stagelab">'+(isBoard?'🎞 Storyboard':anchorDirect?'📌 Ảnh chuẩn':'🖼️ Keyframe')+'</div><div class="'+stageClass(p.ratio)+'">'+
-    (leftUrl? '<img src="'+esc(resolveUrl(leftUrl))+'"><button class="zoombtn" onclick="App.preview(\''+esc(resolveUrl(leftUrl))+'\',\'image\',\''+(isBoard?'storyboard':anchorDirect?'anh-chuan':'keyframe')+'\')">⛶</button>'+qact : '<div class="empty">Chưa có hình</div>')+'</div></div>';
+  const leftCell= '<div class="stagecell"><div class="stagelab">'+(isBoard?'🎞 Storyboard':ownImg? (fashionModeOfProj(p)==='mix'? '👗 Ảnh mặc thử · Bộ '+(si+1) : '👗 Ảnh mặc thử · bộ mở đầu') : anchorDirect?'📌 Ảnh chuẩn':'🖼️ Keyframe')+'</div><div class="'+stageClass(p.ratio)+'">'+
+    (leftUrl? '<img src="'+esc(resolveUrl(leftUrl))+'"><button class="zoombtn" onclick="App.preview(\''+esc(resolveUrl(leftUrl))+'\',\'image\',\''+(isBoard?'storyboard':ownImg?'keyframe':anchorDirect?'anh-chuan':'keyframe')+'\')">⛶</button>'+qact : '<div class="empty">Chưa có hình</div>')+'</div></div>';
   const rightCell= '<div class="stagecell"><div class="stagelab">🎥 Video</div><div class="'+stageClass(p.ratio)+'">'+
     (s.vid.url? '<video src="'+esc(resolveUrl(s.vid.url))+'" controls playsinline preload="metadata"></video><button class="zoombtn" onclick="App.preview(\''+esc(resolveUrl(s.vid.url))+'\',\'video\',\'video\')">⛶</button>' : '<div class="empty">Chưa có video</div>')+'</div></div>';
   const stage='<div class="stage2">'+leftCell+rightCell+'</div>';
   return '<div class="scene" data-scene-media="'+s.id+'">'+
    '<div class="scene-head"><b>'+esc(s.title)+'</b><span style="flex:1"></span>'+
-   ((s.kf.approved||(anchorDirect&&p.anchorApproved))?'<span class="badge done">ĐÃ DUYỆT</span>':'')+(s.vid.status==='done'?'<span class="badge done">CÓ CLIP</span>':'')+'</div>'+
+   ((s.kf.approved||(anchorDirect&&!ownImg&&p.anchorApproved))?'<span class="badge done">ĐÃ DUYỆT</span>':'')+(s.vid.status==='done'?'<span class="badge done">CÓ CLIP</span>':'')+'</div>'+
    '<div class="scene-body">'+
    ''+
    (isBoard? boardCardHTML(p,s) : '')+
-   (isBoard?'':'<div class="statusline" id="kf-status-'+s.id+'">'+(anchorDirect? (p.anchorApproved? 'Video gen thẳng từ ảnh chuẩn đã duyệt — không qua keyframe/storyboard' : 'Chưa duyệt ảnh chuẩn — duyệt ở thẻ Ảnh chuẩn phía trên rồi gen video') : kfStatusText(s))+'</div>')+
+   (isBoard?'':'<div class="statusline" id="kf-status-'+s.id+'">'+(ownImg? (s.kf.status==='done'? (s.kf.approved? 'Video của bộ này gen theo đúng ảnh mặc thử riêng đã duyệt' : 'Ảnh mặc thử của bộ đã có — duyệt ảnh này rồi mới gen video của bộ') : 'Chưa có ảnh mặc thử riêng của bộ — gen ảnh mặc thử của bộ này trước') : anchorDirect? (p.anchorApproved? 'Video gen thẳng từ ảnh chuẩn đã duyệt — không qua keyframe/storyboard' : 'Chưa duyệt ảnh chuẩn — duyệt ở thẻ Ảnh chuẩn phía trên rồi gen video') : kfStatusText(s))+'</div>')+
    '<div class="btnrow">'+
-     ((isBoard||anchorDirect)?'':'<button class="btn small" onclick="App.genKeyframe(\''+s.id+'\')" '+(busyK?'disabled':'')+'>'+(s.kf.url?'Gen lại keyframe':'Gen keyframe')+'</button>')+
-     ((isBoard||anchorDirect)?'':'<button class="btn small ok" onclick="App.approveKeyframe(\''+s.id+'\')" '+((s.kf.status==='done'&&!s.kf.approved)?'':'disabled')+'>✓ Duyệt</button>')+
-     (isBoard? '' : '<button class="btn small primary" onclick="App.genVideo(\''+s.id+'\')" '+(((anchorDirect? !!p.anchorApproved : s.kf.approved)&&!['queued','processing'].includes(s.vid.status))?'':'disabled')+'>'+(s.vid.url?'Gen lại video':'Gen video')+'</button>')+
+     ((isBoard||(anchorDirect&&!ownImg))?'':'<button class="btn small" onclick="App.genKeyframe(\''+s.id+'\')" '+(busyK?'disabled':'')+'>'+(ownImg? (s.kf.url?'Gen lại ảnh mặc thử':'Gen ảnh mặc thử') : (s.kf.url?'Gen lại keyframe':'Gen keyframe'))+'</button>')+
+     ((isBoard||(anchorDirect&&!ownImg))?'':'<button class="btn small ok" onclick="App.approveKeyframe(\''+s.id+'\')" '+((s.kf.status==='done'&&!s.kf.approved)?'':'disabled')+'>✓ Duyệt</button>')+
+     (isBoard? '' : '<button class="btn small primary" onclick="App.genVideo(\''+s.id+'\')" '+(((ownImg? !!s.kf.approved : anchorDirect? !!p.anchorApproved : s.kf.approved)&&!['queued','processing'].includes(s.vid.status))?'':'disabled')+'>'+(s.vid.url?'Gen lại video':'Gen video')+'</button>')+
    '</div>'+
    (vidStatusText(s)? '<div class="statusline" id="vid-status-'+s.id+'">'+vidStatusText(s)+'</div>' : '<div id="vid-status-'+s.id+'"></div>')+
    '<div class="prog"><i id="vid-prog-'+s.id+'" style="width:'+(s.vid.progress||0)+'%"></i></div>'+
@@ -1713,7 +1725,7 @@ function engSelCardHTML(p){ const f=flowCfg(); const sel=(v,c)=> v===c? ' select
   '<p class="muted" style="margin:6px 0 0">Đổi là áp dụng ngay cho các lượt gen tiếp theo. Key và địa chỉ cổng Flow vẫn ở tab Cài đặt.</p></div>'; }
 window.__renderProduction=function(p){
   const zone=document.getElementById('productionZone'); if(!zone) return;
-  const anchorDirectBtn=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.48: luồng anchor-direct không có khâu ảnh loạt */
+  const anchorDirectBtn=((p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none') && !perSegImg(p); /* V10.48: luồng anchor-direct thuần không có khâu ảnh loạt; V10.51: Transition/Phối CÓ ảnh mặc thử theo đoạn nên nút tạo ảnh loạt phải hiện */
   if(p.caption){ const fx=fixMojibake(p.caption); if(fx!==p.caption){ p.caption=fx; save(); } }
   zone.innerHTML=`
   
@@ -1763,6 +1775,7 @@ function vidStatusText(s){
   return s.kf.approved ? 'Sẵn sàng gen.' : '';
 }
 async function genKeyframe(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return;
+  if(segUsesOwnImg(p,s)){ startImageTask(p,s); return; } /* V10.51: ảnh mặc thử riêng của bộ không bám ảnh chuẩn — gen thẳng, không qua cổng duyệt ảnh chuẩn */
   /* V10.15 (TD chốt): keyframe thường cũng bám ẢNH CHUẨN — chưa có thì tạo trước, chưa duyệt thì chặn gen. Dự án không nhân vật (charMode 'none') bỏ qua: không có người để khoá. */
   if((p.charMode||'review')!=='none'){
     if(!p.anchorImg && !p.anchorBusy){ toast('Đang tạo ảnh chuẩn ngầm để keyframe khớp mặt, tóc, trang phục và bối cảnh...'); await ensureAnchor(p); }
@@ -1838,6 +1851,11 @@ async function produceAllKeyframes(){
   if(producingAll){ batchStop=true; return; }
   batchStop=false; producingAll=true; renderProductionZone();
   if((p.charMode||'review')!=='none'){ await ensureAnchor(p); if(p.anchorImg && !p.anchorApproved){ producingAll=false; save(); renderProductionZone(); toast('Ảnh chuẩn chưa được duyệt — xem ở đầu mục Xưởng, bấm ✓ Duyệt ảnh chuẩn rồi bấm lại nút tạo.'); return; } }
+  if(perSegImg(p)){ /* V10.51: Transition/Phối — tạo ẢNH MẶC THỬ RIÊNG cho từng đoạn cần ảnh riêng (ảnh chuẩn vẫn là bộ đích/bộ 1, đã xử lý ở khâu trên) */
+    try{ const jobs=[]; for(const seg of p.segments){ if(batchStop) break; if(segUsesOwnImg(p,seg) && seg.kf.status!=='done') jobs.push((async()=>{ await startImageTask(p, seg); await waitSegDone(seg,'kf'); })()); } await Promise.allSettled(jobs); }
+    finally { producingAll=false; save(); renderProductionZone(); toast('Đã tạo ảnh mặc thử theo từng bộ — duyệt từng bộ bằng mắt, rồi gen video'); }
+    return;
+  }
   if(((p.fmtKind==='fashion' || p.boardMode!=='board') && (p.charMode||'review')!=='none')){ producingAll=false; save(); renderProductionZone(); toast('Luồng này dùng thẳng ảnh chuẩn — ảnh chuẩn đã duyệt là tạo video loạt được, không cần tạo ảnh theo scene'); return; }
   try{
     if(p.boardMode==='board'){
@@ -1855,8 +1873,8 @@ async function produceAllKeyframes(){
 }
 async function queueAll(){ const p=activeProject(); if(!p) return; let n=0;
   const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.47 */
-  for(const s of p.segments){ const ready= anchorDirect? !!p.anchorApproved : s.kf.approved; if(ready && !['done','queued','processing'].includes(s.vid.status)){ s.vid.retries=0; startVideoTask(p,s); n++; await new Promise(r=>setTimeout(r,1200)); } }
-  toast(n? ('Đã đẩy '+n+' đoạn vào hàng đợi') : (anchorDirect? 'Chưa sẵn sàng (cần duyệt ảnh chuẩn trước)' : 'Chưa có đoạn nào sẵn sàng (cần duyệt keyframe trước)')); }
+  for(const s of p.segments){ const ready= segUsesOwnImg(p,s)? !!s.kf.approved : anchorDirect? !!p.anchorApproved : s.kf.approved; if(ready && !['done','queued','processing'].includes(s.vid.status)){ s.vid.retries=0; startVideoTask(p,s); n++; await new Promise(r=>setTimeout(r,1200)); } }
+  toast(n? ('Đã đẩy '+n+' đoạn vào hàng đợi') : (anchorDirect? 'Chưa sẵn sàng (cần duyệt ảnh chuẩn / ảnh mặc thử của từng bộ trước)' : 'Chưa có đoạn nào sẵn sàng (cần duyệt keyframe trước)')); }
 function downloadSeg(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s&&s.vid.url) downloadUrl(s.vid.url, 'doan-'+(p.segments.indexOf(s)+1)+'.mp4'); }
 async function downloadAll(){ const p=activeProject(); if(!p) return;
   for(let i=0;i<p.segments.length;i++){ const s=p.segments[i]; if(s.vid.url){ await downloadUrl(s.vid.url,'doan-'+(i+1)+'.mp4'); await new Promise(r=>setTimeout(r,600)); } } }
@@ -2177,7 +2195,7 @@ function driveAutoRun(){
   /* 2) Ảnh loạt — bắn cả lô cùng lúc (có ảnh chuẩn thì các cảnh độc lập; mất ảnh chuẩn ở chế độ board thì lùi về từng cái một cho liền mạch) */
   const imgDone=s=> isBoard? (s.board&&s.board.status==='done') : s.kf.status==='done';
   const imgErr =s=> isBoard? isErr(s.board&&s.board.status) : isErr(s.kf.status);
-  const needImg= anchorDirect? [] : segs.filter(s=>!imgDone(s)); /* V10.47: anchor-direct không có khâu ảnh theo scene */
+  const needImg= perSegImg(p)? segs.filter(s=>segUsesOwnImg(p,s)&&!imgDone(s)) : anchorDirect? [] : segs.filter(s=>!imgDone(s)); /* V10.51: Transition/Phối có khâu ảnh mặc thử theo đoạn; V10.47: anchor-direct thuần thì không có khâu ảnh theo scene */
   if(needImg.length){
     const bad=needImg.find(s=>imgErr(s) && autoFailCount(p,s,isBoard?'board':'kf')>2);
     if(bad){ p.autoRun=false; save(); toast('⛔ Ảnh "'+bad.title+'" lỗi nhiều lần — t dừng chạy tự động, m xem lại scene này'); paintRunAll(); return; }
@@ -3044,6 +3062,11 @@ function fashionShotRule(dur){ return (+dur>=10)? {min:8, max:9} : {min:6, max:7
 const FASHION_OCCASION_RE=/đi làm|đi chơi|đi tiệc|cà phê|cafe|dạo phố|du lịch|hẹn hò|đi biển|đám cưới|đi sự kiện|sự kiện|cuối tuần|mặc đi|đi ăn|đi dạo/i;
 const FASHION_SIZE_RE=/\bsize\b|số đo|bảng size|vòng eo là|nặng \d|kg\b/i;
 function fashionDlgBad(t, needOcc){ return FASHION_SIZE_RE.test(t||'') || (needOcc && !FASHION_OCCASION_RE.test(t||'')); }
+/* V10.51 (TD chốt Hướng A 29/11): Transition + Phối nhiều kiểu dùng cơ chế CHUNG "video gen theo ẢNH MẶC THỬ RIÊNG của từng đoạn" — mỗi bộ có ảnh riêng đã duyệt, video của đoạn bám đúng ảnh đó. Bản V10.47 dùng 1 ảnh chuẩn cho mọi đoạn khiến bộ mở đầu của Transition bị Flow bịa đồ (QC tối 28/11). */
+function fashionModeOfProj(p){ if(!p || p.fmtKind!=='fashion') return ''; return p.fashionMode || (p.script2 && p.script2.profile && p.script2.profile.fashionMode) || 'talk'; }
+function perSegImg(p){ const m=fashionModeOfProj(p); return m==='trans' || m==='mix'; }
+function segUsesOwnImg(p, s){ if(!perSegImg(p)) return false; if(fashionModeOfProj(p)==='trans') return (p.segments||[]).indexOf(s)===0; return true; }
+const MIX_GEN_DUR=5; /* V10.51: đoạn Phối gen 5 giây (Omni 1.2 nhận 3–15 giây) rồi ghép lấy LÁT ỔN ĐỊNH ở đuôi clip đủ cửa sổ của bộ — không gen đúng 2,7/3,3 giây vì 1–2 giây đầu mặt chưa ổn định (luật QC của TD). */
 async function fashionCallA(prod, st){
   const mode=fashionModeOf(st); const vc=voiceProfile(st);
   const sys='Bạn là ĐẠO DIỄN THỜI TRANG — stylist kiêm KOC thời trang viết kịch bản video TikTok/Reels. Đây là bộ não riêng của ngách thời trang, KHÔNG phải đạo diễn review sản phẩm: bạn nghĩ về form dáng, tỉ lệ cơ thể, độ rơi/rủ của vải, dịp mặc, phối màu, với từ vựng chuyên ngành (kiểu cổ, kiểu tay, chất liệu, dáng). Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.\n'+FASHION_SAMPLES;
@@ -3337,7 +3360,7 @@ function createAutoProject(prod, st, version){
     identity, refsChar, refsProd:[...prod.images],
     voiceDir: voiceDirText(st), fmtText: fmtPromptText(st), charMode: st.charMode, bgText: S.settings.bgImage? '' : bgAutoText(prod.name, prod.desc, st), styleText:(STYLES[st.style]||'')+'. '+tone,
     exprText: emotionText(st), retryLimit: st.retry,
-    fmtKind: st.format, boardMode: st.format==='fashion'? 'kf' : (st.boardMode==='board'?'board':'kf'), noPrice: !!st.noPrice, idea: prod.note||'', category: prod.category||'', sceneDur: st.sceneDur||10, stylePara:'', caption:'', assembly:Object.assign({}, ASM_DEFAULTS),
+    fmtKind: st.format, fashionMode: st.format==='fashion'? (((st.fmtStore||{}).fashion||{}).fashMode||'talk') : '', boardMode: st.format==='fashion'? 'kf' : (st.boardMode==='board'?'board':'kf'), noPrice: !!st.noPrice, idea: prod.note||'', category: prod.category||'', sceneDur: st.sceneDur||10, stylePara:'', caption:'', assembly:Object.assign({}, ASM_DEFAULTS),
     segments:[], createdAt:Date.now(), auto:true };
   const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='mix')? 3 : st.scenes;
   for(let i=0;i<nSegF;i++) p.segments.push(newSegment(i));
@@ -3420,6 +3443,7 @@ async function scriptIntoProject(proj, prod, st){
   if(v2){
     proj.schema='v3'; proj.scriptMode='v3';
     proj.script2={ profile:v2.profile, voice:voiceProfile(st) };
+    if(isFashion) proj.fashionMode=(v2.profile&&v2.profile.fashionMode)||proj.fashionMode||'';
     proj.anchorPrompt=v2.anchor_prompt||''; proj.promptsPending=(v2.promptsOk===false);
     proj.sceneDur=st.sceneDur||10;
     v2.scenes.forEach((sc,i)=>{ const sg=proj.segments[i]; if(!sg) return;
@@ -3774,7 +3798,11 @@ async function assembleNow(){
   const fname=u=>{ const m=String(u||'').split('/v1/media/'); if(m.length<2) return ''; try{ return decodeURIComponent(m[1].split(/[?#]/)[0]); }catch(e){ return ''; } };
   const a=ensureAsm(p);
   const clips=[]; const cues=[];
-  done.forEach(s=>{ const f=fname(s.vid.url); if(!f) return; const ci=clips.length; clips.push({file:f});
+  done.forEach(s=>{ const f=fname(s.vid.url); if(!f) return; const ci=clips.length; const clip={file:f};
+    if(fashionModeOfProj(p)==='mix'){ /* V10.51 (điểm kỹ thuật b): đoạn Phối chỉ dài ~2,7–3,3 giây mà 1–2 giây đầu clip gen mặt chưa ổn định — ghép lấy LÁT ỔN ĐỊNH Ở ĐUÔI clip gen 5 giây (start = genDur − cửa sổ, end = genDur); cầu ghép tôn trọng start/end tường minh, không cắt lại bằng khoảng lặng */
+      const gd=+(s.vid.genDur||MIX_GEN_DUR); const win=+(s.dur||0);
+      if(win>0 && win<gd){ clip.start=+((gd-win).toFixed(2)); clip.end=+gd.toFixed(2); } }
+    clips.push(clip);
     if(a.subOn){ const dlg=String(s.dialogue||'').replace(/\s+/g,' ').trim(); if(dlg){ const words=dlg.split(' '); const segDur=Number(s.dur)||10; const chunks=[]; for(let i=0;i<words.length;i+=6) chunks.push(words.slice(i,i+6)); const totalW=words.length; let acc=0;
       chunks.forEach(ch=>{ const st=segDur*acc/totalW; acc+=ch.length; const en=segDur*acc/totalW; cues.push({seg:ci, start:Math.round(st*100)/100, end:Math.round(en*100)/100, text:ch.join(' ')}); }); } }
   });
