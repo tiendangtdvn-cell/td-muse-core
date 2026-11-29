@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.51</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.53</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1230,6 +1230,74 @@ function _svPos(){ const el=document.getElementById('app'); const strip=document
 function _rsPos(sv){ try{ const el=document.getElementById('app'); if(el) el.scrollTop=sv[0]; const strip=document.querySelector('#productionZone .scenestrip'); if(strip) strip.scrollLeft=sv[1]; }catch(e){} }
 function renderProductionZone(){ const sv=_svPos(); const p=activeProject(); if(p && window.__renderProduction) window.__renderProduction(p); _rsPos(sv); }
 
+/* ================= V10.53: SẢN XUẤT HỌ BIẾN HÌNH MỞ ĐẦU (BH1 + 1MNK) ================= */
+function hookFam(p){ const m=fashionModeOfProj(p); return m==='hook'||m==='mix'; }
+function ensureBackImg(p){ if(!p.backImg) p.backImg={status:'idle',url:'',approved:false,error:''}; return p.backImg; }
+function ensureLookImgs(p){ if(!Array.isArray(p.lookImgs)) p.lookImgs=[]; for(let i=0;i<6;i++){ if(!p.lookImgs[i]) p.lookImgs[i]={status:'idle',url:'',approved:false,error:''}; } return p.lookImgs; }
+function mediaFileName(u){ const m=String(u||'').split('/v1/media/'); if(m.length<2) return ''; try{ return decodeURIComponent(m[1].split(/[?#]/)[0]); }catch(e){ return ''; } }
+async function pollImageSlot(taskId){ const t0=Date.now(); while(Date.now()-t0<12*60*1000){ await new Promise(r=>setTimeout(r,5000)); const t=await api('/v1/images/tasks/'+taskId); if(t.status==='completed'){ return (t.data&&t.data[0]&&t.data[0].url)||(t.result&&t.result.url)||t.url||''; } if(t.status==='failed') throw new Error(t.error||'Task ảnh thất bại trên cầu'); } throw new Error('Quá 12 phút chưa lấy được ảnh từ cầu'); }
+async function genImageIntoSlot(proj, slot, prompt, imgs, label){
+  if(!proj) return false;
+  if(['queued','processing'].includes(slot.status)){ toast(label+': đang gen rồi — chờ xong đã'); return false; }
+  if(!prompt || !String(prompt).trim()){ toast('Chưa có prompt cho '+label+' — soạn kịch bản trước'); return false; }
+  if(!imgs || !imgs.length){ toast('Thiếu ảnh tham chiếu cho '+label); return false; }
+  slot.status='processing'; slot.error=''; slot.approved=false; save(); try{ renderProductionZone(); }catch(e){}
+  try{
+    const eng=flowCfg().engImage; slot.engine=eng;
+    if(eng==='flow'){ const furl=await flowGenGuarded('image', prompt, imgs, proj.ratio, id=>{ slot.flowTaskId=id; save(); }, 10, proj, null); slot.url=await importFlowImage(furl); }
+    else { const data=await api('/v1/images/tasks',{method:'POST', body:JSON.stringify({ prompt, model:'muse-image', aspect_ratio:proj.ratio, response_format:'url', images:imgs })}); slot.url=await pollImageSlot(data.id); }
+    if(!slot.url) throw new Error('Cầu không trả URL ảnh');
+    slot.status='done'; save(); try{ renderProductionZone(); }catch(e){} toast('Đã gen xong '+label); return true;
+  }catch(e){ slot.status='failed'; slot.error=String((e&&e.message)||e); save(); try{ renderProductionZone(); }catch(e){} toast('Gen '+label+' lỗi: '+slot.error, 6000); return false; }
+}
+async function genBackImage(proj){ if(!(proj && proj.segments)) proj=activeProject(); if(!proj) return false; const slot=ensureBackImg(proj); const prompt=(proj.script2&&proj.script2.profile&&proj.script2.profile.tryonBack)||''; const imgs=[...proj.refsChar.slice(0,1), ...proj.refsProd.slice(0,2)]; return genImageIntoSlot(proj, slot, prompt, imgs, 'ảnh mặc thử lưng/nghiêng'); }
+function approveBack(){ const p=activeProject(); if(!p) return; const b=ensureBackImg(p); if(b.status==='done'){ b.approved=true; save(); renderProductionZone(); } }
+async function genLookImage(proj, lookNo){ if(!(proj && proj.segments)){ lookNo=proj; proj=activeProject(); } if(!proj) return false; const slot=ensureLookImgs(proj)[lookNo]; const prompts=(proj.script2&&proj.script2.profile&&proj.script2.profile.lookKf)||[]; const prompt=prompts[lookNo]||''; let imgs; if(lookNo===0) imgs=[...proj.refsChar.slice(0,1), proj.refsProd[0]].filter(Boolean); else imgs=[...proj.refsChar.slice(0,1), proj.refsProd[0], proj.refsProd[lookNo]].filter(Boolean); return genImageIntoSlot(proj, slot, prompt, imgs, lookNo===0? 'ảnh hook 1MNK' : 'ảnh mặc thử LOOK '+lookNo); }
+function approveLook(n){ const p=activeProject(); if(!p) return; const sl=ensureLookImgs(p)[n]; if(sl && sl.status==='done'){ sl.approved=true; save(); renderProductionZone(); } }
+async function genAllLookImages(proj){ if(!(proj && proj.segments)) proj=activeProject(); if(!proj) return; for(let n=0;n<6;n++){ const sl=ensureLookImgs(proj)[n]; if(sl.status!=='done') await genLookImage(proj, n); } }
+function famSegReady(p, s){ const m=fashionModeOfProj(p); const idx=p.segments.indexOf(s);
+  if(m==='hook'){ if(idx===0) return !!(s.kf.approved && p.anchorApproved); return !!(p.anchorApproved && ensureBackImg(p).approved); }
+  if(m==='mix'){ const looks= idx===0? [0,1,2] : [3,4,5]; const slots=ensureLookImgs(p); return looks.every(n=>slots[n].approved); }
+  return false; }
+function famImagesBusy(p){ const m=fashionModeOfProj(p); const busy=sl=> sl && ['queued','processing'].includes(sl.status);
+  if(m==='hook'){ const s0=p.segments[0]; return !!((s0&&busy(s0.kf)) || busy(ensureBackImg(p))); }
+  if(m==='mix') return ensureLookImgs(p).some(busy);
+  return false; }
+function famPendingImages(p){ const m=fashionModeOfProj(p); const jobs=[];
+  if(m==='hook'){ const s0=p.segments[0]; if(s0 && s0.kf.status!=='done' && !['queued','processing'].includes(s0.kf.status)) jobs.push(async()=>{ await startImageTask(p, s0); await waitSegDone(s0,'kf'); }); const b=ensureBackImg(p); if(b.status!=='done' && !['queued','processing'].includes(b.status)) jobs.push(()=>genBackImage(p)); }
+  if(m==='mix'){ ensureLookImgs(p).forEach((sl,n)=>{ if(sl.status!=='done' && !['queued','processing'].includes(sl.status)) jobs.push(()=>genLookImage(p,n)); }); }
+  return jobs; }
+const STD_HOOK_PROMPT='Full-body portrait photograph of the same woman as the reference image. CHARACTER LOCK: identical face, identical body and proportions as the reference. She wears a plain oversized everyday t-shirt and loose shorts with flat slippers, her hair tied up in a simple bun, completely natural bare face with NO makeup, relaxed everyday expression. BACKGROUND LOCK: the EXACT same background in every image - same walls and floor, same lighting, same shadows; the background NEVER changes between this hook image and the try-on images of a project. POSITION LOCK: she stands in the EXACT same position in every image - center frame, full body head to toe, same camera distance, same framing; ONLY her outfit, hair and makeup ever change. Photorealistic, natural skin texture, no text, no captions.';
+async function genHookStd(packId){ const pack=(S.settings.charLib||[]).find(c=>c.id===packId); if(!pack) return; if(!pack.refs.length){ toast('Nhân vật chưa có ảnh ref'); return; } if(pack.hookStdBusy) return; pack.hookStdBusy=true; try{ renderControl(); }catch(e){}
+  const slot={status:'idle',url:'',approved:false,error:''};
+  const ok=await genImageIntoSlot({ ratio:'9:16' }, slot, STD_HOOK_PROMPT, [pack.refs[0]], 'ảnh hook chuẩn BH1');
+  if(ok && slot.url){ pack.hookStd=slot.url; toast('Đã lưu ảnh hook chuẩn BH1 cho nhân vật '+pack.name); }
+  pack.hookStdBusy=false; save(); try{ renderControl(); }catch(e){} }
+function delHookStd(packId){ const pack=(S.settings.charLib||[]).find(c=>c.id===packId); if(pack){ pack.hookStd=''; save(); renderControl(); } }
+function useHookStd(){ const p=activeProject(); if(!p) return; const pk=(S.settings.charLib||[]).find(c=>c.id===p.charPackId); const s0=p.segments[0]; if(!pk||!pk.hookStd){ toast('Nhân vật của dự án chưa có ảnh hook chuẩn — tạo trước ở mục Nhân vật (thư viện)'); return; } if(!s0) return; s0.kf={ status:'done', url:pk.hookStd, approved:true, error:'', fromStd:true }; save(); renderProductionZone(); toast('Đã dùng ảnh hook chuẩn của nhân vật cho đoạn 1'); }
+function famProdHTML(p){
+  if(!hookFam(p)) return '';
+  const thumb=(u)=> u? '<img src="'+esc(resolveUrl(u))+'" style="width:64px;height:96px;object-fit:cover;border-radius:8px">' : '<div class="empty" style="width:64px;height:96px;display:flex;align-items:center;justify-content:center">Chưa có</div>';
+  const stTxt=(sl)=> !sl? 'Chưa gen' : sl.status==='done'? (sl.approved?'✅ Đã duyệt':'⏳ Chờ duyệt') : sl.status==='processing'?'⏳ Đang gen…' : sl.status==='failed'? ('❌ '+esc(sl.error||'Lỗi')) : 'Chưa gen';
+  const m=fashionModeOfProj(p);
+  if(m==='hook'){
+    const s0=p.segments[0]; const b=ensureBackImg(p); const pk=(S.settings.charLib||[]).find(c=>c.id===p.charPackId);
+    return '<div class="card"><h3>🪄 Sản xuất BH1 — ảnh theo đoạn</h3>'
+    +'<p class="muted">Đoạn 1 gen từ [ảnh hook + ảnh chuẩn (mặc thử chính diện)]; Đoạn 2 từ [ảnh chuẩn + ảnh mặc thử lưng/nghiêng] — khớp REFERENCE MAP trong prompt.</p>'
+    +'<div style="display:flex;gap:14px;flex-wrap:wrap">'
+    +'<div><div class="stagelab">🪝 Ảnh hook · Đoạn 1</div>'+thumb(s0?s0.kf.url:'')+'<div class="muted">'+(s0&&s0.kf.fromStd?'Ảnh hook chuẩn theo nhân vật':stTxt(s0?s0.kf:null))+'</div><div class="btnrow" style="margin:4px 0 0">'+(pk&&pk.hookStd?'<button class="btn small" onclick="App.useHookStd()">Dùng ảnh hook chuẩn</button>':'')+'<button class="btn small" onclick="App.genKeyframe(\''+(s0?s0.id:'')+'\')">'+(s0&&s0.kf.url?'Gen lại':'Gen ảnh hook')+'</button>'+(s0&&s0.kf.status==='done'&&!s0.kf.approved?'<button class="btn small" onclick="App.approveKeyframe(\''+s0.id+'\')">✓ Duyệt</button>':'')+'</div></div>'
+    +'<div><div class="stagelab">👗 Mặc thử lưng/nghiêng · Đoạn 2</div>'+thumb(b.url)+'<div class="muted">'+stTxt(b)+'</div><div class="btnrow" style="margin:4px 0 0"><button class="btn small" onclick="App.genBackImage()">'+(b.url?'Gen lại':'Gen ảnh lưng')+'</button>'+(b.status==='done'&&!b.approved?'<button class="btn small" onclick="App.approveBack()">✓ Duyệt</button>':'')+'</div></div>'
+    +'</div><p class="muted">Ảnh mặc thử chính diện = 📌 Ảnh chuẩn ở trên (duyệt ở thẻ ảnh chuẩn).</p></div>';
+  }
+  const slots=ensureLookImgs(p);
+  const cell=(n)=>{ const sl=slots[n]; const lab= n===0?'HOOK':'LOOK '+n; return '<div><div class="stagelab">'+lab+'</div>'+thumb(sl.url)+'<div class="muted">'+stTxt(sl)+'</div><div class="btnrow" style="margin:4px 0 0"><button class="btn small" onclick="App.genLookImage('+n+')">'+(sl.url?'Gen lại':'Gen')+'</button>'+(sl.status==='done'&&!sl.approved?'<button class="btn small" onclick="App.approveLook('+n+')">✓ Duyệt</button>':'')+'</div></div>'; };
+  return '<div class="card"><h3>🧩 Sản xuất 1MNK — 6 ảnh (1 hook + 5 look)</h3>'
+  +'<p class="muted">Đoạn 1 gen từ [HOOK + LOOK 1 + LOOK 2]; Đoạn 2 từ [LOOK 3 + LOOK 4 + LOOK 5] — đúng 3 ảnh/đoạn, khớp REFERENCE MAP trong prompt.</p>'
+  +'<div style="display:flex;gap:12px;flex-wrap:wrap">'+[0,1,2,3,4,5].map(cell).join('')+'</div>'
+  +'<div class="btnrow"><button class="btn" onclick="App.genAllLookImages()">⚡ Gen tất cả ảnh còn thiếu</button></div></div>';
+}
+Object.assign(window.App,{ genBackImage:()=>genBackImage(activeProject()), approveBack, genLookImage:(n)=>genLookImage(activeProject(), n), approveLook, genAllLookImages:()=>genAllLookImages(activeProject()), genHookStd, delHookStd, useHookStd });
+
 async function startImageTask(proj,seg,fromRetry){
   if(['queued','processing'].includes(seg.kf.status)){ toast('Đoạn này đang gen keyframe rồi — chờ xong đã (chống gen trùng)'); return; }
   if(!fromRetry){ seg.kf.autoRetries=0; seg.kf.autoNextAt=0; }
@@ -1240,11 +1308,14 @@ async function startImageTask(proj,seg,fromRetry){
   try{
     /* V10.15 (TD chốt): có ẢNH CHUẨN thì keyframe chỉ bám [ảnh chuẩn + ảnh SP] — khoá 100% mặt/tóc/trang phục/bối cảnh, chỉ đổi tư thế/hành động/biểu cảm theo cảnh. Chưa có ảnh chuẩn thì giữ đường cũ (ảnh nhân vật + SP + nối khung cuối + neo keyframe cảnh 1). */
     let imgs, kfPrompt=(seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg);
-    if(segUsesOwnImg(proj, seg)){
+    if(fashionModeOfProj(proj)==='hook' && proj.segments.indexOf(seg)===0){
+      /* V10.53: BH1 đoạn 1 — ẢNH HOOK (bản mộc, đồ đời thường): chỉ bám ảnh nhân vật, KHÔNG kèm ảnh SP/ảnh chuẩn */
+      imgs=[...proj.refsChar.slice(0,1)];
+    } else if(segUsesOwnImg(proj, seg)){
       /* V10.51: ảnh mặc thử RIÊNG của bộ — bám ảnh nhân vật + ảnh SP của ĐÚNG bộ này (Phối: món neo + món phối của bộ; Transition bộ mở đầu: các ảnh SP mang bộ mở đầu), TUYỆT ĐỐI không lấy ảnh chuẩn (là bộ khác) làm nền. */
       const sidx=proj.segments.indexOf(seg);
       let pimgs;
-      if(fashionModeOfProj(proj)==='mix'){ pimgs=[proj.refsProd[0], proj.refsProd[sidx+1]].filter(Boolean); }
+      if(fashionModeOfProj(proj)==='mix'){ pimgs=[proj.refsProd[0], proj.refsProd[1], proj.refsProd[2], proj.refsProd[3]].filter(Boolean); } /* V10.52: segment 0 của Phối là HOOK (chỉ món neo mặc sai); look k nằm ở segment k, dùng món phối k = refsProd[k] */
       else { pimgs=proj.refsProd.slice(0,3); }
       imgs=[...proj.refsChar.slice(0,1), ...pimgs];
     } else if(proj.anchorImg){
@@ -1273,15 +1344,21 @@ async function startImageTask(proj,seg,fromRetry){
 async function startVideoTask(proj,seg,fromRetry){
   const anchorDirect=(proj.fmtKind==='fashion' || proj.boardMode!=='board') && (proj.charMode||'review')!=='none'; /* V10.47 (TD chốt 28/11): thời trang + chế độ keyframe — video dùng thẳng ẢNH CHUẨN đã duyệt, bỏ hẳn khâu keyframe/storyboard theo scene */
   const ownImg=segUsesOwnImg(proj,seg); /* V10.51 (Hướng A): đoạn có ẢNH MẶC THỬ RIÊNG (Transition đoạn 1 + mọi bộ của Phối) — video bám đúng ảnh riêng đó, không dùng ảnh chuẩn */
-  if(ownImg){ if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Bộ này chưa có ảnh mặc thử được duyệt — gen và duyệt ảnh mặc thử riêng của bộ này trước'); return; } }
+  const famModeST=fashionModeOfProj(proj);
+  if(famModeST==='hook' || famModeST==='mix'){ if(!famSegReady(proj,seg)){ toast(famModeST==='hook'? 'Chưa đủ ảnh đã duyệt cho đoạn này — BH1: đoạn 1 cần ảnh hook + ảnh chuẩn; đoạn 2 cần ảnh chuẩn + ảnh mặc thử lưng/nghiêng' : 'Chưa đủ ảnh look đã duyệt cho đoạn này — mỗi đoạn cần đúng 3 ảnh look của đoạn đó được duyệt'); return; } }
+  else if(ownImg){ if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Bộ này chưa có ảnh mặc thử được duyệt — gen và duyệt ảnh mặc thử riêng của bộ này trước'); return; } }
   else if(anchorDirect){ if(!(proj.anchorImg && proj.anchorApproved)){ toast('Cần tạo và duyệt ảnh chuẩn trước — luồng này gen video thẳng từ ảnh chuẩn'); return; } }
   else if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Đoạn này chưa có keyframe được duyệt'); return; }
   if(!fromRetry){ seg.vid.autoRetries=0; seg.vid.autoNextAt=0; }
   if(!fromRetry && ['queued','processing'].includes(seg.vid.status)){ toast('Đoạn này đang gen video rồi — phải chờ xong hoặc lỗi hẳn mới gen lại được (chống gen trùng)'); return; }
   seg.vid.status='queued'; seg.vid.error=''; seg.vid.progress=0; save(); renderProductionZone(); requestWake();
   try{
-    const kfData= ownImg? await urlToDataURI(seg.kf.url) : anchorDirect? await urlToDataURI(proj.anchorImg) : await urlToDataURI(seg.kf.url); /* V10.51: đoạn có ảnh riêng thì lấy đúng ảnh mặc thử của bộ đó; V10.47: luồng anchor-direct lấy ẢNH CHUẨN làm ảnh chính cho video */
-    const genDur= fashionModeOfProj(proj)==='mix'? MIX_GEN_DUR : (seg.dur||proj.sceneDur||10); /* V10.51: Phối gen 5 giây/đoạn rồi ghép lấy lát ổn định ở đuôi clip; các kiểu khác giữ đúng thời lượng cảnh */
+    const idx0=proj.segments.indexOf(seg);
+    let famVimgs=null;
+    if(fashionModeOfProj(proj)==='hook'){ const urls= idx0===0? [seg.kf.url, proj.anchorImg] : [proj.anchorImg, ensureBackImg(proj).url]; famVimgs=[]; for(const u of urls){ famVimgs.push(u && u.startsWith('data:')? u : await urlToDataURI(u)); } }
+    else if(fashionModeOfProj(proj)==='mix'){ const looks= idx0===0? [0,1,2] : [3,4,5]; const slotsL=ensureLookImgs(proj); famVimgs=[]; for(const n of looks){ const u=slotsL[n].url; famVimgs.push(u && u.startsWith('data:')? u : await urlToDataURI(u)); } }
+    const kfData= famVimgs? famVimgs[0] : (ownImg? await urlToDataURI(seg.kf.url) : anchorDirect? await urlToDataURI(proj.anchorImg) : await urlToDataURI(seg.kf.url)); /* V10.51: đoạn có ảnh riêng thì lấy đúng ảnh mặc thử của bộ đó; V10.47: luồng anchor-direct lấy ẢNH CHUẨN làm ảnh chính cho video */
+    const genDur= (fashionModeOfProj(proj)==='hook'||fashionModeOfProj(proj)==='mix')? (seg.dur||8) : (seg.dur||proj.sceneDur||10); /* V10.53: họ Biến hình gen đúng 8s/đoạn theo khuôn 2×8s (thay cơ chế gen 5s của V10.51 cho Phối) */ /* V10.51: Phối gen 5 giây/đoạn rồi ghép lấy lát ổn định ở đuôi clip; các kiểu khác giữ đúng thời lượng cảnh */
     seg.vid.genDur=genDur; save();
     const idx=proj.segments.indexOf(seg);
     seg.vid.engine=flowCfg().engVideo;
@@ -1295,6 +1372,8 @@ async function startVideoTask(proj,seg,fromRetry){
       const sheetRef=(seg.board.numberedUrl||seg.board.url);
       let sheetData=''; try{ sheetData= sheetRef.startsWith('data:') ? sheetRef : await urlToDataURI(sheetRef); }catch(e){}
       vimgs=[ sheetData||kfData ];
+    } else if(famVimgs){
+      vimgs=famVimgs; /* V10.53: họ Biến hình — bộ ảnh đúng REFERENCE MAP của đoạn (BH1: 2 ảnh; 1MNK: đúng 3 ảnh look) */
     } else {
       vimgs= proj.fmtKind==='fashion' ? [kfData] : (seg.hasProduct===false ? [kfData] : [kfData, ...proj.refsProd.slice(0,2)]); /* V10.47 bổ sung (TD chốt 28/11): video THỜI TRANG chỉ đính ĐÚNG 1 ảnh — ảnh chuẩn đã duyệt (nhân vật + trang phục đã nằm hết trong ảnh chuẩn), không đính ảnh SP riêng */
     }
@@ -1682,17 +1761,18 @@ function sceneMediaHTML(p,s,si){
   const isBoard=p.boardMode==='board'&&!anchorDirect;
   const busyK=['queued','processing'].includes(s.kf.status);
   const b98=s.board||{status:'idle',url:'',panels:[],approved:false,error:''};
-  const leftUrl= isBoard? (b98.url||s.kf.url||'') : ownImg? (s.kf.url||'') : anchorDirect? (p.anchorImg||'') : (s.kf.url||'');
-  const awaitAppr= ownImg? (s.kf.status==='done' && !s.kf.approved) : anchorDirect? false : isBoard? (b98.status==='done' && !b98.approved) : (s.kf.status==='done' && !s.kf.approved);
+  const famModeM=fashionModeOfProj(p); const famLeft= famModeM==='hook'? (si===0? (s.kf.url||'') : (p.anchorImg||'')) : famModeM==='mix'? ((ensureLookImgs(p)[si===0?0:3]||{}).url||'') : null;
+  const leftUrl= famLeft!==null? famLeft : (isBoard? (b98.url||s.kf.url||'') : ownImg? (s.kf.url||'') : anchorDirect? (p.anchorImg||'') : (s.kf.url||''));
+  const awaitAppr= (famModeM==='hook'||famModeM==='mix')? false : ownImg? (s.kf.status==='done' && !s.kf.approved) : anchorDirect? false : isBoard? (b98.status==='done' && !b98.approved) : (s.kf.status==='done' && !s.kf.approved);
   const qact= awaitAppr? '<div class="qact"><button class="qbtn ok" onclick="App.'+(isBoard?'approveBoard':'approveKeyframe')+'(\''+s.id+'\')">✓ Duyệt</button><button class="qbtn" onclick="App.'+(isBoard?'genBoard':'genKeyframe')+'(\''+s.id+'\')">↻ Gen lại</button></div>' : '';
-  const leftCell= '<div class="stagecell"><div class="stagelab">'+(isBoard?'🎞 Storyboard':ownImg? (fashionModeOfProj(p)==='mix'? '👗 Ảnh mặc thử · Bộ '+(si+1) : '👗 Ảnh mặc thử · bộ mở đầu') : anchorDirect?'📌 Ảnh chuẩn':'🖼️ Keyframe')+'</div><div class="'+stageClass(p.ratio)+'">'+
+  const leftCell= '<div class="stagecell"><div class="stagelab">'+(famModeM==='hook'? (si===0?'🪝 Ảnh hook':'📌 Ảnh chuẩn · mặc thử chính diện') : famModeM==='mix'? ('👗 Ảnh look · Đoạn '+(si+1)) : isBoard?'🎞 Storyboard':ownImg? (fashionModeOfProj(p)==='mix'? (si===0? '👗 Ảnh mặc thử · Đoạn 1 (hook + look đầu)' : '👗 Ảnh mặc thử · Đoạn 2') : '👗 Ảnh mặc thử · bộ mở đầu') : anchorDirect?'📌 Ảnh chuẩn':'🖼️ Keyframe')+'</div><div class="'+stageClass(p.ratio)+'">'+
     (leftUrl? '<img src="'+esc(resolveUrl(leftUrl))+'"><button class="zoombtn" onclick="App.preview(\''+esc(resolveUrl(leftUrl))+'\',\'image\',\''+(isBoard?'storyboard':ownImg?'keyframe':anchorDirect?'anh-chuan':'keyframe')+'\')">⛶</button>'+qact : '<div class="empty">Chưa có hình</div>')+'</div></div>';
   const rightCell= '<div class="stagecell"><div class="stagelab">🎥 Video</div><div class="'+stageClass(p.ratio)+'">'+
     (s.vid.url? '<video src="'+esc(resolveUrl(s.vid.url))+'" controls playsinline preload="metadata"></video><button class="zoombtn" onclick="App.preview(\''+esc(resolveUrl(s.vid.url))+'\',\'video\',\'video\')">⛶</button>' : '<div class="empty">Chưa có video</div>')+'</div></div>';
   const stage='<div class="stage2">'+leftCell+rightCell+'</div>';
   return '<div class="scene" data-scene-media="'+s.id+'">'+
    '<div class="scene-head"><b>'+esc(s.title)+'</b><span style="flex:1"></span>'+
-   ((s.kf.approved||(anchorDirect&&!ownImg&&p.anchorApproved))?'<span class="badge done">ĐÃ DUYỆT</span>':'')+(s.vid.status==='done'?'<span class="badge done">CÓ CLIP</span>':'')+'</div>'+
+   (((famModeM==='hook'||famModeM==='mix')? famSegReady(p,s) : (s.kf.approved||(anchorDirect&&!ownImg&&p.anchorApproved)))?'<span class="badge done">ĐÃ DUYỆT</span>':'')+(s.vid.status==='done'?'<span class="badge done">CÓ CLIP</span>':'')+'</div>'+
    '<div class="scene-body">'+
    ''+
    (isBoard? boardCardHTML(p,s) : '')+
@@ -1739,6 +1819,7 @@ window.__renderProduction=function(p){
 </div>
   ${p.promptsPending? '<div class="card" style="border:1px solid #b04040"><b>⚠ Đạo diễn chưa viết được prompt cho dự án này</b><div class="muted" style="margin:6px 0">Kịch bản và thoại đã có, nhưng prompt hình/video đang trống — ô prompt đang hiển thị prompt mẫu dự phòng của app, KHÔNG phải prompt của đạo diễn. Bấm nút dưới để đạo diễn viết lại prompt cho các cảnh còn thiếu, kịch bản giữ nguyên.</div><div class="btnrow" style="margin:0"><button class="btn primary" onclick="App.fixPrompts()">✨ Viết prompt còn thiếu</button></div></div>' : ''}
   ${anchorCardHTML(p)}
+  ${famProdHTML(p)}
   <div class="scenenav"><b>Các scene</b><span class="sdots">${p.segments.map((s,si)=>{ const b=s.board||{}; const err=s.kf.status==='error'||s.vid.status==='error'||b.status==='error'; const doneV=s.vid.status==='done'; const appr=(p.boardMode==='board')? b.approved : s.kf.approved; const doneK=(p.boardMode==='board')? b.status==='done' : s.kf.status==='done'; const cls= err?'err': doneV?'done': (doneK&&appr)?'mid': doneK?'wait':''; const tip= err?'Có lỗi': doneV?'Đã có clip': (doneK&&appr)?'Đã duyệt — chờ gen video': doneK?'Chờ duyệt':'Chưa gen'; return '<button class="sdot '+cls+'" title="'+esc(s.title)+' — '+tip+'" onclick="App.sceneGo(\''+s.id+'\')">'+(si+1)+'</button>'; }).join('')}</span><button class="btn small" onclick="document.getElementById('sec3').scrollIntoView({behavior:'smooth'})">${p.segments.filter(x=>x.vid.status==='done').length}/${p.segments.length} Clip - Ghép Nối</button><span style="flex:1"></span><button class="btn small" onclick="App.sceneNav(-1)">◀</button><button class="btn small" onclick="App.sceneNav(1)">▶</button></div>
   <div class="scenestrip" id="sceneStrip">${p.segments.map((s,si)=>sceneFullHTML(p,s,si)).join('')}</div>
   <div class="steptitle" id="sec3">3 · Ghép nối</div>
@@ -1851,6 +1932,11 @@ async function produceAllKeyframes(){
   if(producingAll){ batchStop=true; return; }
   batchStop=false; producingAll=true; renderProductionZone();
   if((p.charMode||'review')!=='none'){ await ensureAnchor(p); if(p.anchorImg && !p.anchorApproved){ producingAll=false; save(); renderProductionZone(); toast('Ảnh chuẩn chưa được duyệt — xem ở đầu mục Xưởng, bấm ✓ Duyệt ảnh chuẩn rồi bấm lại nút tạo.'); return; } }
+  if(hookFam(p)){ /* V10.53: họ Biến hình — BH1: ảnh hook đoạn 1 + ảnh mặc thử lưng/nghiêng; 1MNK: 6 ảnh look */
+    try{ for(const fn of famPendingImages(p)){ try{ await fn(); }catch(e){} } }
+    finally { producingAll=false; save(); renderProductionZone(); toast('Đã tạo ảnh cho họ Biến hình — duyệt từng ảnh bằng mắt, rồi gen video'); }
+    return;
+  }
   if(perSegImg(p)){ /* V10.51: Transition/Phối — tạo ẢNH MẶC THỬ RIÊNG cho từng đoạn cần ảnh riêng (ảnh chuẩn vẫn là bộ đích/bộ 1, đã xử lý ở khâu trên) */
     try{ const jobs=[]; for(const seg of p.segments){ if(batchStop) break; if(segUsesOwnImg(p,seg) && seg.kf.status!=='done') jobs.push((async()=>{ await startImageTask(p, seg); await waitSegDone(seg,'kf'); })()); } await Promise.allSettled(jobs); }
     finally { producingAll=false; save(); renderProductionZone(); toast('Đã tạo ảnh mặc thử theo từng bộ — duyệt từng bộ bằng mắt, rồi gen video'); }
@@ -1873,7 +1959,7 @@ async function produceAllKeyframes(){
 }
 async function queueAll(){ const p=activeProject(); if(!p) return; let n=0;
   const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.47 */
-  for(const s of p.segments){ const ready= segUsesOwnImg(p,s)? !!s.kf.approved : anchorDirect? !!p.anchorApproved : s.kf.approved; if(ready && !['done','queued','processing'].includes(s.vid.status)){ s.vid.retries=0; startVideoTask(p,s); n++; await new Promise(r=>setTimeout(r,1200)); } }
+  for(const s of p.segments){ const ready= hookFam(p)? famSegReady(p,s) : segUsesOwnImg(p,s)? !!s.kf.approved : anchorDirect? !!p.anchorApproved : s.kf.approved; if(ready && !['done','queued','processing'].includes(s.vid.status)){ s.vid.retries=0; startVideoTask(p,s); n++; await new Promise(r=>setTimeout(r,1200)); } }
   toast(n? ('Đã đẩy '+n+' đoạn vào hàng đợi') : (anchorDirect? 'Chưa sẵn sàng (cần duyệt ảnh chuẩn / ảnh mặc thử của từng bộ trước)' : 'Chưa có đoạn nào sẵn sàng (cần duyệt keyframe trước)')); }
 function downloadSeg(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s&&s.vid.url) downloadUrl(s.vid.url, 'doan-'+(p.segments.indexOf(s)+1)+'.mp4'); }
 async function downloadAll(){ const p=activeProject(); if(!p) return;
@@ -2195,7 +2281,10 @@ function driveAutoRun(){
   /* 2) Ảnh loạt — bắn cả lô cùng lúc (có ảnh chuẩn thì các cảnh độc lập; mất ảnh chuẩn ở chế độ board thì lùi về từng cái một cho liền mạch) */
   const imgDone=s=> isBoard? (s.board&&s.board.status==='done') : s.kf.status==='done';
   const imgErr =s=> isBoard? isErr(s.board&&s.board.status) : isErr(s.kf.status);
-  const needImg= perSegImg(p)? segs.filter(s=>segUsesOwnImg(p,s)&&!imgDone(s)) : anchorDirect? [] : segs.filter(s=>!imgDone(s)); /* V10.51: Transition/Phối có khâu ảnh mặc thử theo đoạn; V10.47: anchor-direct thuần thì không có khâu ảnh theo scene */
+  const famJobs= hookFam(p)? famPendingImages(p) : null;
+  if(famJobs && famJobs.length){ famJobs.forEach(fn=>{ try{ fn(); }catch(e){} }); autoDriveBusy=false; paintRunAll(); return; }
+  if(famJobs && famImagesBusy(p)){ autoDriveBusy=false; paintRunAll(); return; }
+  const needImg= famJobs? [] : (perSegImg(p)? segs.filter(s=>segUsesOwnImg(p,s)&&!imgDone(s)) : anchorDirect? [] : segs.filter(s=>!imgDone(s))); /* V10.51: Transition/Phối có khâu ảnh mặc thử theo đoạn; V10.47: anchor-direct thuần thì không có khâu ảnh theo scene */
   if(needImg.length){
     const bad=needImg.find(s=>imgErr(s) && autoFailCount(p,s,isBoard?'board':'kf')>2);
     if(bad){ p.autoRun=false; save(); toast('⛔ Ảnh "'+bad.title+'" lỗi nhiều lần — t dừng chạy tự động, m xem lại scene này'); paintRunAll(); return; }
@@ -2211,6 +2300,7 @@ function driveAutoRun(){
   let appr=false;
   segs.forEach(s=>{ if(isBoard){ if(s.board&&s.board.status==='done'&&!s.board.approved){ s.board.approved=true; s.kf.approved=true; appr=true; } }
     else if(s.kf.status==='done'&&!s.kf.approved){ s.kf.approved=true; appr=true; } });
+  if(hookFam(p)){ if(fashionModeOfProj(p)==='hook'){ const b=ensureBackImg(p); if(b.status==='done'&&!b.approved){ b.approved=true; appr=true; } } else { ensureLookImgs(p).forEach(sl=>{ if(sl.status==='done'&&!sl.approved){ sl.approved=true; appr=true; } }); } }
   if(appr) save();
   /* 4) Video loạt */
   const needVid=segs.filter(s=>s.vid.status!=='done');
@@ -2390,7 +2480,7 @@ const FMT_DEFAULTS={
   family:{ situation:'', homeScene:'bep', useProducts:false }, drama:{ plot:'', roles:'', openEnd:true, useProducts:false },
   farm:{ activity:'cham-cay', useProducts:false }, travel:{ places:'', useProducts:false }, pet:{ petTrait:'', useProducts:false },
   story:{ genre:'tam-su', illust:'dien-anh', useProducts:false },
-  fashion:{ fashMode:'talk', transDur1:8, transDur2:10, mixDur:8, mixSetting:'outdoor', useProducts:true }
+  fashion:{ fashMode:'talk', transDur1:8, transDur2:10, mixDur:8, mixSetting:'outdoor', hookSetting:'outdoor', useProducts:true }
 };
 function curFmt(){ const st=S.settings; const f=st.format||'review';
   st.fmtStore=st.fmtStore||{}; if(!st.fmtStore[f]) st.fmtStore[f]=Object.assign({}, FMT_DEFAULTS[f]||{});
@@ -2578,7 +2668,8 @@ function renderOptions(){
       <div class="segbtn">
         <button class="${fm.fashMode==='talk'?'active':''}" onclick="App.setFmt('fashMode','talk'); App.renderOptionsOnly()">🗣 Nói — mặc thử có thoại</button>
         <button class="${fm.fashMode==='trans'?'active':''}" onclick="App.setFmt('fashMode','trans'); App.renderOptionsOnly()">💃 Transition — không thoại</button>
-        <button class="${fm.fashMode==='mix'?'active':''}" onclick="App.setFmt('fashMode','mix'); App.renderOptionsOnly()">🧩 Phối nhiều kiểu — 1 món 3 bộ</button>
+        <button class="${fm.fashMode==='mix'?'active':''}" onclick="App.setFmt('fashMode','mix'); App.renderOptionsOnly()">🧩 1 món nhiều kiểu (1MNK) — 1 món 5 bộ</button>
+        <button class="${fm.fashMode==='hook'?'active':''}" onclick="App.setFmt('fashMode','hook'); App.renderOptionsOnly()">🪄 Biến hình 1 bộ (BH1) — hook + 1 SP</button>
       </div>
       ${fm.fashMode==='trans'?`
       <label class="fl">Thời lượng Scene 1</label>
@@ -2593,17 +2684,19 @@ function renderOptions(){
       </div>
       <p class="muted">Transition: đúng 2 scene nối nhau — khung cuối Scene 1 = khung đầu Scene 2; đổi đồ/màu chỉ tại điểm che ống kính hoặc xoay người; ĐƯỢC thêm phụ kiện đổi theo bộ/màu.</p>`
       : fm.fashMode==='mix'?`
-      <label class="fl">Thời lượng cả video</label>
-      <div class="segbtn">
-        <button class="${+fm.mixDur===10?'':'active'}" onclick="App.setFmt('mixDur',8); App.renderOptionsOnly()">8 giây · 3 bộ</button>
-        <button class="${+fm.mixDur===10?'active':''}" onclick="App.setFmt('mixDur',10); App.renderOptionsOnly()">10 giây · 3 bộ</button>
-      </div>
       <label class="fl">Bối cảnh (chọn theo từng dự án — chưa khóa mặc định)</label>
       <div class="segbtn">
         <button class="${fm.mixSetting!=='indoor'?'active':''}" onclick="App.setFmt('mixSetting','outdoor'); App.renderOptionsOnly()">🌤 Ngoài trời</button>
         <button class="${fm.mixSetting==='indoor'?'active':''}" onclick="App.setFmt('mixSetting','indoor'); App.renderOptionsOnly()">🏠 Trong phòng</button>
       </div>
-      <p class="muted">Phối nhiều kiểu: SP chính của dự án = MÓN NEO, các ảnh SP đính kèm tiếp theo là MÓN PHỐI 1–3 theo thứ tự bộ. Đúng 3 bộ trong 1 clip, KHÔNG thoại, chuyển bộ bằng jump cut tại chỗ. Mỗi bộ có 1 ảnh mặc thử riêng đã duyệt mới gen video được.</p>`
+      <p class="muted">1 món nhiều kiểu (1MNK): SP chính = MÓN NEO, các ảnh SP tiếp theo là MÓN PHỐI theo thứ tự. Sản xuất 2 đoạn × 8 giây (tổng 16s, ~48 credits/video): Đoạn 1 = HOOK ~4 giây (mặc SAI món neo + text hook 2 nhịp do đạo diễn viết) + các look đầu; Đoạn 2 = các look còn lại. Tổng đúng 5 LOOK (đoạn 1 = LOOK 1–2, đoạn 2 = LOOK 3–5, chia cho 2 đoạn), mỗi look ~1,5–2 giây, món neo có mặt trong hook và MỌI look. KHÔNG thoại, chuyển look bằng jump cut tại chỗ. Mỗi look có 1 ảnh mặc thử riêng.</p>`
+      : fm.fashMode==='hook'?`
+      <label class="fl">Bối cảnh (chọn theo từng dự án — chưa khóa mặc định)</label>
+      <div class="segbtn">
+        <button class="${fm.hookSetting!=='indoor'?'active':''}" onclick="App.setFmt('hookSetting','outdoor'); App.renderOptionsOnly()">🌤 Ngoài trời</button>
+        <button class="${fm.hookSetting==='indoor'?'active':''}" onclick="App.setFmt('hookSetting','indoor'); App.renderOptionsOnly()">🏠 Trong phòng</button>
+      </div>
+      <p class="muted">Biến hình 1 bộ (BH1): sản xuất 2 đoạn × 8 giây (tổng 16s, ~48 credits/video). Đoạn 1 = HOOK ~4 giây (mặc đồ đời thường + text hook 2 nhịp do đạo diễn viết) → jump cut tại chỗ sang bộ SP + các shot toàn thân đầu; Đoạn 2 = chuỗi pose toàn thân nhiều góc + KẾT BẰNG 2 SHOT CẬN chi tiết SP (trước + sau). KHÔNG thoại, nhạc trend.</p>`
       :`<p class="muted">Kiểu Nói: thoại 8–12 từ/câu, bắt buộc có câu về DỊP MẶC; CẤM nhắc size; KHÔNG thêm phụ kiện cho nhân vật. Số cảnh + thời lượng mỗi cảnh chỉnh ở mục "Kịch bản &amp; giọng" bên dưới.</p>`}`
   };
   z.innerHTML=`
@@ -2644,6 +2737,9 @@ function renderOptions(){
         ${c.refs[0]?`<img src="${c.refs[0]}" style="width:40px; height:40px; object-fit:cover; border-radius:8px">`:''}
         <div style="flex:1; min-width:0"><b>${esc(c.name)}</b> <span class="muted">${c.refs.length} ảnh</span>${c.id===st.activeChar?` <span class="badge done">Đang dùng</span>`:''}</div>
         ${c.id!==st.activeChar?`<button class="btn small" onclick="App.setActiveChar('${c.id}')">Đặt đang dùng</button>`:''}
+        ${c.hookStd?`<img src="${c.hookStd}" title="Ảnh hook chuẩn BH1" style="width:40px;height:40px;object-fit:cover;border-radius:8px">`:''}
+        <button class="btn small" onclick="App.genHookStd('${c.id}')">${c.hookStd?'Gen lại hook chuẩn':'Tạo hook chuẩn BH1'}</button>
+        ${c.hookStd?`<button class="btn small" onclick="App.delHookStd('${c.id}')">Xoá hook chuẩn</button>`:''}
         <button class="btn small danger" onclick="App.delCharPack('${c.id}')">Xoá</button>
       </div>`).join('')}</div>`:`<p class="muted">Chưa có nhân vật nào trong thư viện.</p>`}
     ${st.charMode!=='review'?`
@@ -2692,11 +2788,11 @@ function renderOptions(){
 
   <div class="card">
     <div class="sechead"><span class="secnum">${st.format==='review'?4:5}</span><span class="sectitle">Hình ảnh & số lượng</span>
-      <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='mix'? ('3 bộ · '+(+fm.mixDur||8)+'s cả video · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
+      <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='mix'? ('2 đoạn × 8s · Hook + 5 look · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='hook'? ('2 đoạn × 8s · Hook + 1 bộ · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
     ${st.format!=='fashion'?`
     <label class="fl">Số cảnh / video</label>
     <div class="segbtn">${[2,3,4,5].map(n=>`<button class="${st.scenes===n?'active':''}" onclick="App.setOptNum('scenes',${n})">${n} cảnh</button>`).join('')}</div>`:''}
-    ${(st.format==='fashion'&&(fm.fashMode==='trans'||fm.fashMode==='mix'))?'':`
+    ${(st.format==='fashion'&&(fm.fashMode==='trans'||fm.fashMode==='mix'||fm.fashMode==='hook'))?'':`
     <label class="fl">Thời lượng mỗi cảnh (8–15 giây)</label>
     <select onchange="App.setOptNum('sceneDur',this.value)">${[8,9,10,11,12,13,14,15].map(n=>`<option value="${n}" ${(+st.sceneDur||10)===n?'selected':''}>${n} giây / cảnh</option>`).join('')}</select>`}
     <label class="fl">Tỷ lệ khung hình</label>
@@ -3049,12 +3145,13 @@ Cảnh 2 (cận chất vải + chi tiết): "Chất vải mềm rủ không nhă
 Cảnh 3 (cử động thật + chốt dịp mặc; tóc buộc nửa đầu, makeup hồng đất, giữ nguyên cả 3 cảnh, KHÔNG phụ kiện): "Đi lại xoay người váy vẫn xòe đều không bị xoắn. Mặc đi tiệc nhẹ cuối tuần cũng rất là hợp luôn. Đi làm đi chơi đều hợp không kén dáng đâu nha."
 Nhận xét mẫu A: mỗi câu 1 thông tin kiểm chứng bằng mắt (form/vải/họa tiết/dịp mặc); có câu về DỊP MẶC; KHÔNG nhắc size; KHÔNG phụ kiện.
 [MẪU B — TRANSITION, không thoại] Cùng 1 mẫu váy 3 màu (kem/hồng/xanh), 2 scene gen riêng rồi nối: Scene 1 = 8 giây 7 multi-shot, Scene 2 = 10 giây 9 multi-shot, mỗi shot ~1,1–1,3 giây. Khóa khung mọi shot: cùng vị trí đứng, cùng khung toàn thân, cùng ánh sáng; tư thế khóa: chân trái bước trước nửa bước, tay trái chống hông, tay phải cầm túi. Đổi màu/bộ chỉ tại điểm có vật che ống kính hoặc chuyển động xoay. Multi-shot cuối Scene 1 (tư thế khóa, váy hồng) = multi-shot đầu Scene 2 (mở đúng khung nối đó). Phụ kiện đổi theo màu: váy kem → túi cói, tóc xõa; váy hồng → kính râm cầm tay, tóc buộc cao; váy xanh → mũ rộng vành, makeup cam đào.`;
-function fashionModeOf(st){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return fm.fashMode==='trans'? 'trans' : fm.fashMode==='mix'? 'mix' : 'talk'; }
+function fashionModeOf(st){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return fm.fashMode==='trans'? 'trans' : fm.fashMode==='mix'? 'mix' : fm.fashMode==='hook'? 'hook' : 'talk'; }
 function fashionMixDurOf(st){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return +fm.mixDur===10? 10 : 8; }
 function fashionMixWin(total, idx){ const w=(+total||8)/3; return { from:+(w*idx).toFixed(1), to:+(w*(idx+1)).toFixed(1), len:+w.toFixed(1) }; }
 function fashionMixShotsBad(scenes){ let tot=0; for(const sc of scenes){ const n=Array.isArray(sc.shots)? sc.shots.length : 0; if(n<2||n>3) return true; tot+=n; } return tot<6||tot>9; }
 function fashionSettingLawB(mode, st){
-  if(mode==='mix' && ((st.fmtStore&&st.fmtStore.fashion)||{}).mixSetting==='indoor') return ' BỐI CẢNH (theo lựa chọn của dự án): mọi prompt dùng ĐÚNG bối cảnh TRONG PHÒNG cố định theo profile.environment — cùng 1 không gian, cùng nền, cùng ánh sáng trong mọi bộ/cảnh; TUYỆT ĐỐI không đổi bối cảnh, không tự chuyển ra ngoài trời.';
+  const fmSet=(st.fmtStore&&st.fmtStore.fashion)||{};
+  if((mode==='mix' && fmSet.mixSetting==='indoor') || (mode==='hook' && fmSet.hookSetting==='indoor')) return ' BỐI CẢNH (theo lựa chọn của dự án): mọi prompt dùng ĐÚNG bối cảnh TRONG PHÒNG cố định theo profile.environment — cùng 1 không gian, cùng nền, cùng ánh sáng trong mọi bộ/cảnh; TUYỆT ĐỐI không đổi bối cảnh, không tự chuyển ra ngoài trời.';
   return ' BỐI CẢNH NGOÀI TRỜI (BẮT BUỘC): mọi prompt đều đặt ở bối cảnh NGOÀI TRỜI — ghi rõ outdoor setting bằng tiếng Anh (outdoor street, sidewalk, outdoor café, park...), nhất quán với profile.environment và ảnh chuẩn; TUYỆT ĐỐI không bối cảnh trong nhà.';
 }
 function fashionDurOf(st, idx){ const fm=(st.fmtStore&&st.fmtStore.fashion)||{}; return idx===0? (+fm.transDur1||8) : (+fm.transDur2||10); }
@@ -3086,16 +3183,30 @@ async function fashionCallA(prod, st){
       'Trả về JSON THUẦN: {"spec":{"item":"loại đồ","colors":"các tên màu","pattern":"họa tiết","collar":"kiểu cổ","sleeves":"kiểu tay","shape":"dáng/form","length":"độ dài","material":"chất liệu"},"profile":{"character_lock":"English summary locking her face and body proportions from the character reference","environment":"bối cảnh NGOÀI TRỜI bằng tiếng Anh — MỘT không gian ngoài trời cố định hợp bộ đồ và dịp mặc (street, sidewalk, outdoor cafe, park...), bắt buộc có chữ outdoor","lighting":"ánh sáng","style":"phong cách"},"scenes":[{"purpose":"...","scene_script":"...","dialogue":"...","outfit":"...","end_state":"..."}]} — đúng '+n+' cảnh.'
     ]).join('\n');
   } else if(mode==='mix'){
-    const total=fashionMixDurOf(st); const w0=fashionMixWin(total,0), w1=fashionMixWin(total,1), w2=fashionMixWin(total,2);
-    const indoor=((st.fmtStore&&st.fmtStore.fashion)||{}).mixSetting==='indoor';
     usr=head.concat([
-      'CHẾ ĐỘ: PHỐI NHIỀU KIỂU (Mix & Match) — KHÔNG thoại, nhạc trend. Video là 1 clip '+total+' giây gồm ĐÚNG 3 BỘ trang phục nối tiếp: giữ cố định 1 MÓN NEO (sản phẩm chính của dự án) và thay lần lượt 3 MÓN PHỐI — Bộ 1 = neo + món phối 1, Bộ 2 = neo + món phối 2, Bộ 3 = neo + món phối 3. Thông điệp của video là độ ĐA NĂNG của món neo: 1 món phối được 3 kiểu.',
-      'ĐẦU VÀO: ảnh sản phẩm đính kèm gồm món NEO + tối đa 3 MÓN PHỐI theo thứ tự ảnh. Bóc PHIẾU THÔNG SỐ RIÊNG cho TỪNG món: "spec" là phiếu của món NEO, "mix_items" là phiếu của từng món phối theo đúng thứ tự ảnh. Nếu thiếu ảnh món phối nào, tự đề xuất món phối basic dễ phối với món neo (màu trung tính) cho bộ đó và ghi rõ trong outfit — KHÔNG bịa chi tiết của các món đã có ảnh.',
-      indoor? 'BỐI CẢNH TRONG PHÒNG (theo lựa chọn của dự án — riêng kiểu Phối nhiều kiểu, bối cảnh chọn theo từng dự án, KHÔNG áp luật ngoài trời của 2 kiểu kia): 1 không gian trong phòng CỐ ĐỊNH cả video — nền gọn cố định (góc phòng nền trơn, phòng thay đồ sáng sạch), ánh sáng đều; profile.environment viết tiếng Anh mô tả đúng không gian trong phòng đó; nhân vật đứng giữa khung, toàn thân, cùng 1 vị trí trong mọi shot.'
-             : 'BỐI CẢNH NGOÀI TRỜI (theo lựa chọn của dự án): 1 không gian ngoài trời CỐ ĐỊNH cả video, hợp món neo (đường phố, vỉa hè, quán cà phê ngoài trời, công viên...); profile.environment viết tiếng Anh và có chữ outdoor; nhân vật đứng giữa khung, toàn thân, cùng 1 vị trí trong mọi shot.',
-      'CẤU TRÚC SHOT: Bộ 1 chiếm cửa sổ '+w0.from+'–'+w0.to+'s, Bộ 2 '+w1.from+'–'+w1.to+'s, Bộ 3 '+w2.from+'–'+w2.to+'s của clip. Mỗi bộ 2–3 shot (toàn video 6–9 shot); mốc giây trong mỗi bộ NỐI TIẾP phủ kín cửa sổ của bộ. MỌI shot đều KHÓA KHUNG: nhân vật đứng GIỮA KHUNG, TOÀN THÂN, cùng vị trí đứng, cùng khoảng cách camera, cùng ánh sáng — chỉ trang phục thay đổi. Trong 1 bộ: shot 1 đứng thẳng khoe trọn bộ; shot 2 xoay lưng hoặc bước gần camera; shot 3 (nếu có) thêm 1–2 động tác tạo dáng. Chuyển bộ = JUMP CUT TẠI CHỖ theo nhịp nhạc — TUYỆT ĐỐI KHÔNG vật che ống kính, KHÔNG chuyển động xoay biến hình, KHÔNG khung nối giữa các bộ như Transition. MÓN NEO phải GIỐNG HỆT trong cả 3 bộ (cùng món, cùng màu, cùng cách mặc). Phụ kiện (túi, giày, kính...) chỉ ĐƯỢC thêm từ BỘ 2 trở đi, ghi rõ trong desc của shot — BỘ 1 KHÔNG phụ kiện. Tóc + makeup ĐƯỢC đổi theo từng bộ, ghi rõ ở cấp scene (hair_makeup).',
-      'Mỗi scene trả: purpose (nhãn ngắn dạng "Bộ 1 — neo + món phối 1"), outfit (bộ đồ của scene theo đúng phiếu: món neo + món phối của bộ), hair_makeup (tóc + makeup của bộ), shots: mảng {"span":"mốc giây TUYỆT ĐỐI trong clip","desc":"mô tả shot: tư thế, hành động, bộ đồ đang mặc, phụ kiện nếu có"} — span của Bộ 1 bắt đầu từ '+w0.from+'s, Bộ 2 từ '+w1.from+'s, Bộ 3 từ '+w2.from+'s và nối tiếp phủ kín cửa sổ của bộ, end_state.',
-      'Trả về JSON THUẦN: {"spec":{"item":"loại đồ của NEO","colors":"...","pattern":"...","collar":"...","sleeves":"...","shape":"...","length":"...","material":"..."},"mix_items":[{"item":"loại đồ món phối 1","colors":"..."},{"item":"món phối 2","colors":"..."},{"item":"món phối 3","colors":"..."}],"profile":{"character_lock":"English summary locking her face and body proportions from the character reference","environment":"bối cảnh cố định của video theo lựa chọn dự án, viết tiếng Anh","lighting":"ánh sáng","style":"phong cách"},"scenes":[{"purpose":"...","outfit":"...","hair_makeup":"...","shots":[{"span":"...","desc":"..."}],"end_state":"..."},{"purpose":"...","outfit":"...","hair_makeup":"...","shots":[...],"end_state":"..."},{"purpose":"...","outfit":"...","hair_makeup":"...","shots":[...],"end_state":"..."}]} — đúng 3 scene.'
+      'CHẾ ĐỘ: 1 MÓN NHIỀU KIỂU — mã 1MNK (biến thể B của kiểu Biến hình mở đầu = kiểu Phối nhiều kiểu nâng cấp) — KHÔNG thoại, nhạc trend. Video gồm ĐÚNG 2 ĐOẠN, mỗi đoạn 8 giây (tổng 16 giây), sản xuất đúng khuôn Transition: ĐOẠN 1 = Scene Hook + LOOK 1 + LOOK 2; ĐOẠN 2 = LOOK 3 + LOOK 4 + LOOK 5. Đúng 1 look hook (không đánh số) + 5 look chính.',
+      'MÓN NEO: trường "spec" = phiếu SP của món NEO (SP chính, ảnh SP đầu tiên); trường "neo_short" = tên ngắn của món neo (vd "chân váy trắng") — BẮT BUỘC xuất hiện NGUYÊN VĂN trong trường outfit của MỌI shot look. Trường "mix_items" = phiếu rút gọn của các món phối (ảnh SP thứ 2, 3, 4 nếu có); thiếu ảnh món phối thì TỰ ĐỀ XUẤT món phối basic trung tính và ghi rõ trong outfit của look.',
+      'OUTFIT LOCK 2 TẦNG: món NEO khóa cứng tuyệt đối — y hệt trong hook và mọi look; các món PHỐI tự do theo từng look. THỨ TỰ LEO THANG: LOOK 1 dễ mặc nhất / thường ngày nhất → tăng dần độ lạ → LOOK 5 BẤT NGỜ NHẤT (phối món neo với món không ai ngờ tới). Mỗi look đổi TOÀN BỘ: tóc + makeup + phụ kiện + giày (ghi giày và phụ kiện vào outfit của look).',
+      'TEXT HOOK (bắt buộc, chỉ ở đoạn 1): đạo diễn TỰ VIẾT hook_text theo món neo, đúng 3 nhịp: [1] câu PHÁN XÉT món neo (gây tranh cãi, TỐI ĐA 12 từ), [2] đúng câu "ĐÚNG!", [3] câu HỨA (hứa lôi món neo ra phối đủ 5 kiểu). Text là overlay thêm lúc dựng, KHÔNG phải thoại. MỖI NHỊP là 1 object {"text": "...", "icon": "...", "at": "..."}: nhịp 1 icon "💬", at "0.0s"; nhịp 2 icon "😘", at "2.0s"; nhịp 3 icon tự chọn hợp nội dung (vd "👀"), at "3.5s". Chữ sẽ overlay ở khâu ghép bằng font Baloo 2 (ExtraBold, chữ trắng viền đen) — đạo diễn chỉ xuất nội dung + icon + mốc giây.',
+      'SCENE HOOK (đầu đoạn 1, ~3,5–4 giây, 2 shot kind "hook", look_no 0): nhân vật BẢN MỘC (tóc tự nhiên, không makeup), mặc đồ mặc nhà + khoác MẶC SAI món neo (mặc ngược / khoác lệch / phối sai hẳn), dép lê, tạo dáng nhún vai / bối rối / chỉ tay vào món neo.',
+      'NHỊP: mỗi look ~2–2,5 giây (1–2 shot/look); LOOK 5 giữ lâu nhất (shot của LOOK 5 dài nhất đoạn 2, ~3–3,5 giây). Thay đồ bằng JUMP CUT TẠI CHỖ theo nhịp nhạc — không điểm che, không xoay biến hình.',
+      fashionSettingLawB('mix', st),
+      'Cả 2 đoạn dùng ĐÚNG 1 bối cảnh cố định (theo lựa chọn trên), khung hình TĨNH: nhân vật đứng GIỮA khung, TOÀN THÂN đầu→chân, máy cố định toàn bộ video; mỗi look: đứng thẳng khoe bộ → xoay lưng → bước lại gần / 1–2 pose.',
+      'Mỗi shot trong bảng shot BẮT BUỘC có: "look_no" (0 = hook, 1–5 = look chính), "outfit" (bộ đồ của shot đó; shot look phải chứa neo_short nguyên văn), "hair_makeup" (tóc + makeup của look đó). Đoạn 1 chứa look 0, 1, 2; đoạn 2 chứa look 3, 4, 5 — đúng như vậy để mỗi đoạn gen nhận đúng 3 ảnh tham chiếu.',
+      'Trả về JSON THUẦN: {"spec":{"item":"loại đồ của món neo","colors":"...","pattern":"...","collar":"...","sleeves":"...","shape":"...","length":"...","material":"..."},"neo_short":"tên ngắn món neo","mix_items":[{"item":"...","colors":"..."} x tối đa 3],"profile":{"character_lock":"...","environment":"bối cảnh cố định (tiếng Anh, ghi rõ indoor hoặc outdoor theo lựa chọn trên)","lighting":"...","style":"..."},"scenes":[{"purpose":"ĐOẠN 1 — hook + LOOK 1–2","outfit":"bộ hook","hair_makeup":"bản mộc","hook_text":[{"text":"câu phán xét món neo, tối đa 12 từ","icon":"💬","at":"0.0s"},{"text":"ĐÚNG!","icon":"😘","at":"2.0s"},{"text":"câu hứa phối đủ 5 kiểu","icon":"👀","at":"3.5s"}],"shots":[{"span":"0.0–2.0s","desc":"...","kind":"hook","look_no":0,"outfit":"...","hair_makeup":"..."},{"span":"2.0–4.0s","desc":"...","kind":"hook","look_no":0,"outfit":"...","hair_makeup":"..."},{"span":"4.0–6.0s","desc":"...","kind":"full","look_no":1,"outfit":"...","hair_makeup":"..."},{"span":"6.0–8.0s","desc":"...","kind":"full","look_no":2,"outfit":"...","hair_makeup":"..."}],"end_state":"..."},{"purpose":"ĐOẠN 2 — LOOK 3–5","outfit":"","hair_makeup":"","shots":[{"span":"0.0–2.2s","desc":"...","kind":"full","look_no":3,"outfit":"...","hair_makeup":"..."},{"span":"2.2–4.4s","desc":"...","kind":"full","look_no":4,"outfit":"...","hair_makeup":"..."},{"span":"4.4–8.0s","desc":"...","kind":"full","look_no":5,"outfit":"...","hair_makeup":"..."}],"end_state":"..."}]} — đúng 2 scene (2 đoạn), đúng 5 look chính.'
+    ]).join('\n');
+  } else if(mode==='hook'){
+    const indoor=((st.fmtStore&&st.fmtStore.fashion)||{}).hookSetting==='indoor';
+    usr=head.concat([
+      'CHẾ ĐỘ: BIẾN HÌNH 1 BỘ — mã BH1 (biến thể A của kiểu Biến hình mở đầu, Hook Transform) — KHÔNG thoại, nhạc trend. Video gồm ĐÚNG 2 ĐOẠN, mỗi đoạn 8 giây (tổng 16 giây), sản xuất đúng khuôn Transition (2 đoạn gen riêng rồi nối): ĐOẠN 1 = Scene Hook (~3,5–4 giây) + điểm biến hình + các shot toàn thân ĐẦU TIÊN của bộ SP; ĐOẠN 2 = các shot toàn thân còn lại + 2 SHOT CẬN CHI TIẾT SP + shot LOOP cuối. Cả 2 đoạn: cùng 1 bối cảnh cố định, cùng vị trí đứng, cùng khung hình toàn thân.',
+      'NHỊP CHUẨN BH1 (BẮT BUỘC): 1,5 GIÂY/SHOT cho toàn bộ phần sau hook — không shot nào sau hook dài hơn 1,5 giây (chỉ shot hook được dài hơn). Bảng nhịp: hook ~3,5–4 giây → BIẾN HÌNH → đúng 8 shot × 1,5 giây (tổng ~12 giây); điểm cắt đoạn 1/đoạn 2 rơi ở mốc đủ 8 giây của video nên đoạn 1 chứa 3 shot sau biến hình, đoạn 2 chứa 5 shot còn lại.',
+      'CHUỖI POSE TẠI CHỖ (BẮT BUỘC cho toàn bộ phần sau biến hình): nhân vật ĐỨNG YÊN ĐÚNG 1 VỊ TRÍ — KHÔNG bước đi, KHÔNG di chuyển vị trí, không tiến/lùi; mỗi shot 1,5 giây đổi 1 POSE kèm chuyển động nhỏ tại chỗ (vuốt tóc, chỉnh tà váy, chống hông, khoanh tay, nhìn qua vai, nghiêng đầu, chân chéo/chân thẳng). Thứ tự pose: chính diện → nghiêng → lưng (xoay TẠI CHỖ) → 2 shot cận chi tiết → shot LOOP. Trường desc của mỗi shot sau hook mô tả chi tiết POSE: tay đặt đâu, chân thế nào, đầu nghiêng ra sao, mắt nhìn đâu.',
+      'TEXT HOOK (bắt buộc, chỉ ở đoạn 1): đạo diễn TỰ VIẾT hook_text theo sản phẩm — tự suy dịp mặc hợp nhất + điểm đau từ chính SP (KHÔNG có ô nhập riêng; TD duyệt hook cùng kịch bản). hook_text gồm đúng 2 nhịp [câu mồi gây tò mò TỐI ĐA 12 từ — ưu tiên câu hỏi gắn dịp mặc, mẫu: "YEP và tiệc cuối năm, mua gì để mặc được 2 dịp?", câu chốt ngắn dứt khoát]. Text này là overlay thêm lúc dựng, KHÔNG phải thoại. MỖI NHỊP hook_text là 1 object {"text": "...", "icon": "...", "at": "..."}: nhịp 1 (câu mồi) icon "💬", at "0.0s"; nhịp 2 (câu chốt) icon "😘", at = mốc điểm biến hình (transform_at). Chữ sẽ overlay ở khâu ghép bằng font Baloo 2 (ExtraBold, chữ trắng viền đen) — đạo diễn chỉ xuất nội dung + icon + mốc giây xuất hiện.',
+      indoor? 'BỐI CẢNH TRONG PHÒNG (theo lựa chọn của dự án): cả 2 đoạn dùng ĐÚNG 1 không gian trong phòng cố định theo profile.environment — cùng nền, cùng ánh sáng; TUYỆT ĐỐI không đổi bối cảnh.' : 'BỐI CẢNH NGOÀI TRỜI (theo lựa chọn của dự án): cả 2 đoạn dùng ĐÚNG 1 bối cảnh ngoài trời cố định theo profile.environment (ghi rõ outdoor setting bằng tiếng Anh); TUYỆT ĐỐI không đổi bối cảnh.',
+      'CÚ BIẾN HÌNH: cắt GIỮA CHUYỂN ĐỘNG (đang xoay dở người) ở cuối phần hook — đổi ĐỒNG LOẠT trang phục + tóc + makeup + thần thái trong cùng 1 cú cắt tại chỗ. Bắt buộc xuất trường "transform_at" của đoạn 1 = mốc giây của điểm biến hình trong đoạn (vd "3.5s") để canh drop nhạc khi ghép.',
+      'ĐOẠN 1 (8 giây) — trường "hook_outfit" = bộ ĐỒ ĐỜI THƯỜNG của phần hook (áo thun thùng thình + quần short/quần mặc nhà, dép lê — mô tả cụ thể); shots gồm: (a) 2 shot HOOK kind "hook" ở 0–~3,5 giây (mặc đồ đời thường, tóc búi, mặt mộc, tạo dáng nhún vai/bối rối/chỉ tay vào bộ SP treo bên cạnh), shot hook CUỐI đang xoay dở người để cắt biến hình giữa chuyển động; (b) đúng 3 shot kind "full" × 1,5 giây: nhân vật ĐÃ mặc bộ SP (mặt trước → nghiêng → pose khoe dáng). Trường "outfit" của đoạn 1 = bộ SP.',
+      'ĐOẠN 2 (8 giây): đúng 5 shot × 1,5 giây — 2 shot toàn thân kind "full" là POSE TẠI CHỖ (pose lưng: xoay TẠI CHỖ khoe lưng váy → pose chính diện biến thể, chống hông/nhìn qua vai), rồi cận chi tiết SP: shot kind "closeup-front" (cận mặt trước: chi tiết cổ/ngực/chất vải), shot kind "closeup-back" (cận lưng), và SHOT CUỐI kind "loop": toàn thân, lặp lại ĐÚNG pose của shot full ĐẦU TIÊN sau biến hình (shot đầu của phần bộ SP ở đoạn 1) để video lặp vòng mượt. Tóc/makeup của bộ SP nhất quán ở cả 2 đoạn (trường hair_makeup); phụ kiện chỉ khi ghi rõ trong desc của shot.',
+      'Trả về JSON THUẦN: {"spec":{"item":"loại đồ","colors":"...","pattern":"...","collar":"...","sleeves":"...","shape":"...","length":"...","material":"..."},"profile":{"character_lock":"...","environment":"bối cảnh cố định (tiếng Anh, ghi rõ indoor hoặc outdoor theo lựa chọn trên)","lighting":"...","style":"..."},"scenes":[{"purpose":"ĐOẠN 1 — hook + biến hình + bộ đầu","outfit":"bộ SP","hook_outfit":"bộ đồ đời thường của phần hook","hair_makeup":"...","transform_at":"3.5s","hook_text":[{"text":"câu mồi tối đa 12 từ","icon":"💬","at":"0.0s"},{"text":"câu chốt","icon":"😘","at":"3.5s"}],"shots":[{"span":"0.0–1.75s","desc":"...","kind":"hook"},{"span":"1.75–3.5s","desc":"...","kind":"hook"},{"span":"3.5–5.0s","desc":"...","kind":"full"},{"span":"5.0–6.5s","desc":"...","kind":"full"},{"span":"6.5–8.0s","desc":"...","kind":"full"}],"end_state":"..."},{"purpose":"ĐOẠN 2 — pose + cận chi tiết + loop","outfit":"bộ SP","hair_makeup":"...","shots":[{"span":"0.0–1.5s","desc":"...","kind":"full"},{"span":"1.5–3.0s","desc":"...","kind":"full"},{"span":"3.0–4.5s","desc":"...","kind":"closeup-front"},{"span":"4.5–6.0s","desc":"...","kind":"closeup-back"},{"span":"6.0–7.5s","desc":"...","kind":"loop"}],"end_state":"..."}]} — đúng 2 scene (2 đoạn), đúng 8 shot sau hook.'
     ]).join('\n');
   } else {
     const d1=fashionDurOf(st,0), d2=fashionDurOf(st,1); const r1=fashionShotRule(d1), r2=fashionShotRule(d2);
@@ -3181,33 +3292,96 @@ async function fashionGateTrans(scenes, st, prod){
   }
   if(!fixed){ scenes.forEach(sc=>{ sc.fashionFlag=true; }); toast('Chốt thời trang: bảng shot transition chưa đạt chuẩn (mật độ / khung nối) — đã gắn cờ ⚠ để m quyết', 7000); }
 }
-async function fashionRepairMix(prod, st, scenes, problem){
-  const total=fashionMixDurOf(st); const w0=fashionMixWin(total,0), w1=fashionMixWin(total,1), w2=fashionMixWin(total,2);
-  const sys='Bạn là đạo diễn thời trang TikTok chuyên video phối đồ. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
-  const usr=[ 'CHỐT SHOT PHỐI ĐỒ — sửa BẢNG SHOT của video PHỐI NHIỀU KIỂU (1 món neo + 3 món phối = 3 bộ trong 1 clip '+total+' giây, KHÔNG thoại) cho sản phẩm neo: '+(prod.name||''),
+function hookBeatText(x){ return typeof x==='string'? x : String((x&&x.text)||''); }
+function normHookBeats(arr){ return (Array.isArray(arr)? arr : []).map(x=> typeof x==='string'? { text:x, icon:'', at:'' } : { text:String((x&&x.text)||''), icon:String((x&&x.icon)||''), at:String((x&&x.at)||'') }); }
+function hookBeatsText(arr){ return (Array.isArray(arr)? arr : []).map(b=>{ const t=hookBeatText(b).trim(); if(!t) return ''; const ic=(b&&typeof b==='object')? String(b.icon||'') : ''; const at=(b&&typeof b==='object')? String(b.at||'') : ''; return (ic? ic+' ' : '')+t+(at? ' (~'+at+')' : ''); }).filter(Boolean).join('\n'); }
+function fashionHookTextBad(ht){ if(!Array.isArray(ht)) return true; const lines=ht.map(x=> hookBeatText(x).trim()).filter(Boolean); if(lines.length<2) return true; return wordCountOf(lines[0])>12; }
+async function fashionRepairHook(prod, st, scenes, problem){
+  const sys='Bạn là đạo diễn thời trang TikTok chuyên video biến hình mở đầu. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
+  const usr=[ 'CHỐT HOOK BIẾN HÌNH — sửa BẢNG SHOT của video BIẾN HÌNH 1 BỘ (BH1 — 2 đoạn × 8 giây, KHÔNG thoại) cho sản phẩm: '+(prod.name||''),
     'Vấn đề phải sửa: '+problem,
-    'Bảng hiện tại: '+JSON.stringify(scenes.map(s=>({ purpose:s.purpose, outfit:s.outfit, shots:s.shots }))),
-    'LUẬT: đúng 3 bộ; Bộ 1 cửa sổ '+w0.from+'–'+w0.to+'s, Bộ 2 '+w1.from+'–'+w1.to+'s, Bộ 3 '+w2.from+'–'+w2.to+'s; mỗi bộ 2–3 shot, toàn video 6–9 shot; mốc giây nối tiếp phủ kín cửa sổ của bộ; MỌI shot khóa khung — nhân vật giữa khung, toàn thân, cùng vị trí, cùng khoảng cách camera, cùng ánh sáng; chuyển bộ CHỈ bằng jump cut tại chỗ — TUYỆT ĐỐI không vật che ống kính, không xoay biến hình, không khung nối; món neo giống hệt trong cả 3 bộ; phụ kiện chỉ từ Bộ 2; giữ nguyên các bộ đồ và phụ kiện đã có.',
-    'Chỉ trả về JSON: {"scenes":[{"shots":[{"span":"...","desc":"..."}]},{"shots":[...]},{"shots":[...]}]}' ].join('\n');
+    'Dữ liệu hiện tại: '+JSON.stringify(scenes.map(s=>({ purpose:s.purpose, outfit:s.outfit, hook_outfit:s.hook_outfit, hook_text:s.hook_text, shots:s.shots }))),
+    'LUẬT: hook_text của đoạn 1 gồm đúng 2 nhịp [câu mồi TỐI ĐA 12 từ, câu chốt ngắn dứt khoát]; đoạn 1 gồm 2–3 shot kind "hook" (đồ đời thường, shot hook cuối đang chuyển động dở để cắt biến hình giữa chuyển động) + 2–3 shot kind "full" của bộ SP; đoạn 2 gồm 5–6 shot: các shot toàn thân kind "full", rồi "closeup-front" rồi "closeup-back" (cận chi tiết SP trước + sau), và shot CUỐI là kind "loop" (toàn thân, lặp pose của shot full đầu tiên sau biến hình); nhịp 1,5 giây/shot cho mọi shot sau hook; phần sau biến hình là chuỗi POSE TẠI CHỖ (đứng yên đúng 1 vị trí, đổi pose mỗi shot, KHÔNG bước đi hay di chuyển vị trí); giữ nguyên bộ đồ SP, bộ đồ đời thường và bối cảnh.',
+    'Chỉ trả về JSON: {"hook_text":[{"text":"câu mồi","icon":"💬","at":"0.0s"},{"text":"câu chốt","icon":"😘","at":"3.5s"}],"scenes":[{"shots":[{"span":"...","desc":"...","kind":"hook"}]},{"shots":[...]}]}' ].join('\n');
+  const data=await aiChat([{role:'system',content:sys},{role:'user',content:usr}], { json:true });
+  const text=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+  const o=parseLooseJSON(text);
+  return (o && Array.isArray(o.scenes))? o : null;
+}
+function fashionHookBad(scenes){
+  if(!Array.isArray(scenes) || scenes.length!==2) return 'video Biến hình 1 bộ (BH1) phải gồm đúng 2 đoạn × 8 giây (hiện '+(Array.isArray(scenes)? scenes.length : 0)+' scene)';
+  const probs=[];
+  if(fashionHookTextBad(scenes[0].hook_text)) probs.push('text hook chưa đạt: cần đúng 2 nhịp và câu mồi tối đa 12 từ');
+  const s1=scenes[0].shots||[];
+  const hk=s1.filter(sh=> sh.kind==='hook').length, fl=s1.filter(sh=> sh.kind!=='hook').length;
+  if(hk<2||hk>3) probs.push('đoạn 1 cần 2–3 shot hook (hiện '+hk+')');
+  if(fl<2||fl>3) probs.push('đoạn 1 cần 2–3 shot toàn thân của bộ SP sau điểm biến hình (hiện '+fl+')');
+  const ms=scenes[1].shots||[];
+  if(ms.length<5||ms.length>6) probs.push('đoạn 2 cần 5–6 shot (hiện '+ms.length+')');
+  const kL=ms.length>=1? String(ms[ms.length-1].kind||'') : '', kB=ms.length>=2? String(ms[ms.length-2].kind||'') : '', kF=ms.length>=3? String(ms[ms.length-3].kind||'') : '';
+  if(kF!=='closeup-front'||kB!=='closeup-back') probs.push('đoạn 2 phải có 2 shot cận chi tiết liền trước shot cuối: closeup-front rồi closeup-back');
+  if(kL!=='loop') probs.push('shot cuối của đoạn 2 phải là shot LOOP (kind "loop", lặp pose shot sau biến hình)');
+  return probs.join('; ');
+}
+async function fashionGateHook(scenes, st, prod){
+  if(!fashionHookBad(scenes)) return;
+  let fixed=false;
+  for(let round=0; round<2 && !fixed; round++){
+    let repH=null;
+    try{ repH=await fashionRepairHook(prod, st, scenes, fashionHookBad(scenes)); }catch(e){ repH=null; break; }
+    if(!repH) break;
+    if(Array.isArray(repH.hook_text) && repH.hook_text.length && scenes[0]) scenes[0].hook_text=repH.hook_text.map(x=>String(x||''));
+    repH.scenes.forEach((rs,i)=>{ if(scenes[i] && Array.isArray(rs.shots) && rs.shots.length) scenes[i].shots=rs.shots.map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||''), kind:String(sh.kind||'full') })); });
+    if(!fashionHookBad(scenes)) fixed=true;
+  }
+  if(!fixed){ scenes.forEach(sc=> sc.fashionFlag=true); toast('⚠ Bảng shot Biến hình 1 bộ (BH1) chưa đạt luật (text hook / shot cận) sau 2 lượt sửa — đã gắn cờ đỏ để m xem lại', 6000); }
+}
+async function fashionRepairMix(prod, st, scenes, problem, neoShort){
+  const sys='Bạn là đạo diễn thời trang TikTok chuyên video phối đồ. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
+  const usr=[ 'CHỐT SHOT PHỐI ĐỒ — sửa CẤU TRÚC của video 1 MÓN NHIỀU KIỂU (1MNK — 2 đoạn × 8 giây: đoạn 1 = hook + look đầu, đoạn 2 = look còn lại, KHÔNG thoại) cho sản phẩm neo: '+(prod.name||''),
+    'Vấn đề phải sửa: '+problem,
+    'Dữ liệu hiện tại: '+JSON.stringify(scenes.map(s=>({ purpose:s.purpose, outfit:s.outfit, hook_text:s.hook_text, shots:s.shots }))),
+    'LUẬT: đúng 2 đoạn; đoạn 1 có hook_text đúng 3 nhịp [câu phán xét món neo tối đa 12 từ, đúng câu "ĐÚNG!", câu hứa] và 2–3 shot kind "hook" (mặc SAI món neo); đúng 5 look chính: đoạn 1 = LOOK 1 + LOOK 2, đoạn 2 = LOOK 3 + LOOK 4 + LOOK 5; mỗi look 1–2 shot; trường outfit của TỪNG shot look phải chứa NGUYÊN VĂN tên ngắn món neo "'+(neoShort||'')+'"; mốc giây riêng trong từng đoạn (0–8s), nhịp ~2–2,5 giây/look, LOOK 5 giữ lâu nhất; MỌI shot khóa khung — nhân vật giữa khung, toàn thân; chuyển look CHỈ bằng jump cut tại chỗ; mỗi look đổi toàn bộ tóc/makeup/phụ kiện/giày; giữ nguyên các món phối và styling đã chốt, chỉ sửa phần vi phạm.',
+    'Chỉ trả về JSON: {"scenes":[{"hook_text":[{"text":"câu mồi","icon":"💬","at":"0.0s"},{"text":"ĐÚNG!","icon":"😘","at":"2.0s"},{"text":"câu hứa","icon":"👀","at":"3.5s"}],"shots":[{"span":"...","desc":"...","kind":"hook","look_no":0,"outfit":"...","hair_makeup":"..."}]},{"shots":[...]}]} — giữ đúng 2 đoạn như dữ liệu hiện tại.' ].join('\n');
   const data=await aiChat([{role:'system',content:sys},{role:'user',content:usr}], { json:true });
   const text=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
   const o=parseLooseJSON(text);
   return (o && Array.isArray(o.scenes))? o.scenes : null;
 }
-async function fashionGateMix(scenes, st, prod){
-  const badAll=()=> fashionMixShotsBad(scenes);
-  if(!badAll()) return;
+function fashionMixBad(scenes, neoShort){
+  if(!Array.isArray(scenes) || scenes.length!==2) return 'cấu trúc 1 món nhiều kiểu (1MNK) phải gồm đúng 2 đoạn × 8 giây (hiện '+(Array.isArray(scenes)? scenes.length : 0)+' scene)';
+  const probs=[];
+  const ht=Array.isArray(scenes[0].hook_text)? scenes[0].hook_text.map(x=> hookBeatText(x).trim()) : [];
+  if(ht.length!==3 || !ht[0] || !ht[2]) probs.push('text hook phải gồm đúng 3 nhịp: phán xét món neo → "ĐÚNG!" → câu hứa');
+  else { if(wordCountOf(ht[0])>12) probs.push('câu phán xét (nhịp 1) của text hook dài hơn 12 từ'); if(!/đúng/i.test(ht[1])) probs.push('nhịp 2 của text hook phải là câu chốt "ĐÚNG!"'); }
+  const hookShots=(scenes[0].shots||[]).filter(sh=> sh.kind==='hook');
+  if(hookShots.length<2||hookShots.length>3) probs.push('đoạn 1 cần 2–3 shot hook (hiện '+hookShots.length+')');
+  const ns=String(neoShort||'').trim().toLowerCase();
+  const segLooks=idx=> [...new Set((scenes[idx].shots||[]).filter(sh=> +(sh.look_no||0)>=1).map(sh=> +(sh.look_no||0)))].sort((a,b)=> a-b);
+  const l0=segLooks(0), l1=segLooks(1);
+  if(JSON.stringify(l0)!=='[1,2]') probs.push('đoạn 1 phải chứa đúng LOOK 1 và LOOK 2 (hiện: '+(l0.join(', ')||'không có')+')');
+  if(JSON.stringify(l1)!=='[3,4,5]') probs.push('đoạn 2 phải chứa đúng LOOK 3, 4, 5 (hiện: '+(l1.join(', ')||'không có')+')');
+  const looks={};
+  scenes.forEach(sc=> (sc.shots||[]).forEach(sh=>{ const n=+(sh.look_no||0); if(n>=1){ (looks[n]=looks[n]||[]).push(sh); } }));
+  Object.keys(looks).forEach(k=>{ const arr=looks[k];
+    if(arr.length<1||arr.length>2) probs.push('look '+k+' cần 1–2 shot (hiện '+arr.length+')');
+    if(ns && !arr.some(sh=> String(sh.outfit||'').toLowerCase().includes(ns))) probs.push('look '+k+' thiếu món neo "'+(neoShort||'')+'" trong outfit'); });
+  return probs.join('; ');
+}
+async function fashionGateMix(scenes, st, prod, neoShort){
+  if(!fashionMixBad(scenes, neoShort)) return;
   let fixed=false;
   for(let round=0; round<2 && !fixed; round++){
-    let tot=0; scenes.forEach(sc=>{ tot+=(sc.shots||[]).length; });
-    const probs=['bảng shot phối đồ chưa đạt chuẩn: mỗi bộ cần 2–3 shot và toàn video 6–9 shot (hiện tại từng bộ: '+scenes.map(sc=> (sc.shots||[]).length).join('/')+', tổng '+tot+' shot)'];
     let rep2=null;
-    try{ rep2=await fashionRepairMix(prod, st, scenes, probs.join('; ')); }catch(e){ rep2=null; break; }
+    try{ rep2=await fashionRepairMix(prod, st, scenes, fashionMixBad(scenes, neoShort), neoShort); }catch(e){ rep2=null; break; }
     if(!rep2) break;
-    rep2.forEach((rs,i)=>{ if(scenes[i] && Array.isArray(rs.shots) && rs.shots.length) scenes[i].shots=rs.shots.map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||'') })); });
-    fixed=!badAll();
+    rep2.forEach((rs,i)=>{ if(!scenes[i]) return;
+      if(Array.isArray(rs.hook_text) && rs.hook_text.length) scenes[i].hook_text=normHookBeats(rs.hook_text);
+      if(typeof rs.outfit==='string' && rs.outfit.trim()) scenes[i].outfit=rs.outfit;
+      if(Array.isArray(rs.shots) && rs.shots.length) scenes[i].shots=rs.shots.map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||''), kind:String(sh.kind||'full'), look_no:+(sh.look_no||0)||0, outfit:String(sh.outfit||''), hair_makeup:String(sh.hair_makeup||'') })); });
+    if(!fashionMixBad(scenes, neoShort)) fixed=true;
   }
-  if(!fixed){ scenes.forEach(sc=>{ sc.fashionFlag=true; }); toast('Chốt thời trang: bảng shot phối nhiều kiểu chưa đạt chuẩn (mỗi bộ 2–3 shot, tổng 6–9 shot) — đã gắn cờ ⚠ để m quyết', 7000); }
+  if(!fixed){ scenes.forEach(sc=> sc.fashionFlag=true); toast('⚠ Cấu trúc 1 món nhiều kiểu (1MNK) chưa đạt luật (text hook / món neo / số look) sau 2 lượt sửa — đã gắn cờ đỏ để m xem lại', 6000); }
 }
 async function fashionCallB1(prod, st, a){
   const mode=fashionModeOf(st);
@@ -3216,9 +3390,9 @@ async function fashionCallB1(prod, st, a){
     'PHIẾU THÔNG SỐ SP (nguồn sự thật duy nhất về trang phục): '+JSON.stringify(a.spec||{}),
     'PROFILE: '+JSON.stringify(a.profile||{}),
     'CÁC CẢNH:\n'+a.scenes.map((s,i)=> 'Cảnh '+(i+1)+': '+(s.purpose||'')+' | Bộ đồ: '+(s.outfit||'')+' | Kịch bản: '+(s.scene_script||'')).join('\n'),
-    'LUẬT B1 — mỗi kf_prompt viết bằng TIẾNG ANH 100% (toàn bộ prompt — khối khóa, tóc/makeup, bối cảnh, tư thế — đều tiếng Anh, không lẫn một từ tiếng Việt nào) và PHẢI chứa nguyên văn 2 khối khóa sau (điền đúng nội dung): (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ) — trang phục được khóa bằng ẢNH SP THAM CHIẾU, không khóa bằng chữ; phiếu SP chỉ để m hiểu sản phẩm khi viết các phần còn lại của prompt. Ngoài 2 khối: ghi rõ kiểu tóc + tông makeup của bộ (nhất quán trong các shot của cùng 1 bộ), tư thế/khoảnh khắc mở đầu của cảnh, bối cảnh cố định theo profile, ánh sáng, phong cách ảnh UGC chụp điện thoại chân thực. '+(mode==='talk'? 'TUYỆT ĐỐI không phụ kiện: không túi xách, không kính, không mũ, không trang sức trong ảnh.' : mode==='mix'? 'Phụ kiện theo đúng kịch bản của bộ: BỘ 1 KHÔNG phụ kiện; từ BỘ 2 mới thêm phụ kiện như kịch bản ghi.' : 'Phụ kiện (nếu scene có) ghi rõ đúng phụ kiện của đoạn mở đầu scene.')+' Không chữ, không logo mới, không watermark.'+fashionSettingLawB(mode, st),
-    'anchor_prompt: prompt TIẾNG ANH tạo ẢNH MẶC THỬ NỀN của cả video (nhân vật mặc bộ đồ của cảnh 1, toàn thân trước bối cảnh cố định) — cũng chứa CHARACTER LOCK + OUTFIT LOCK nguyên văn như trên; ảnh này làm khung neo mặt/dáng/trang phục cho mọi cảnh.'+(mode==='mix'? ' Riêng kiểu PHỐI NHIỀU KIỂU: mỗi kf_prompt là ảnh mặc thử RIÊNG của ĐÚNG bộ của cảnh đó (món NEO + món phối của cảnh, tóc/makeup theo hair_makeup của cảnh, đứng thẳng toàn thân giữa khung khoe trọn bộ) và MÓN NEO phải GIỐNG HỆT nhau trong cả 3 ảnh — cùng khóa bằng ảnh SP của món neo; anchor_prompt = ảnh mặc thử của BỘ 1 (neo + món phối 1).' : ''),
-    'Trả về JSON THUẦN: {"anchor_prompt":"...","prompts":[{"kf_prompt":"..."}]} — đúng '+a.scenes.length+' mục, theo thứ tự cảnh.' ].join('\n');
+    'LUẬT B1 — mỗi kf_prompt viết bằng TIẾNG ANH 100% (toàn bộ prompt — khối khóa, tóc/makeup, bối cảnh, tư thế — đều tiếng Anh, không lẫn một từ tiếng Việt nào) và PHẢI chứa nguyên văn 2 khối khóa sau (điền đúng nội dung): (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ) — trang phục được khóa bằng ẢNH SP THAM CHIẾU, không khóa bằng chữ; phiếu SP chỉ để m hiểu sản phẩm khi viết các phần còn lại của prompt. Ngoài 2 khối: ghi rõ kiểu tóc + tông makeup của bộ (nhất quán trong các shot của cùng 1 bộ), tư thế/khoảnh khắc mở đầu của cảnh, bối cảnh cố định theo profile, ánh sáng, phong cách ảnh UGC chụp điện thoại chân thực. '+(mode==='talk'? 'TUYỆT ĐỐI không phụ kiện: không túi xách, không kính, không mũ, không trang sức trong ảnh.' : mode==='mix'? 'Phụ kiện theo đúng kịch bản: ảnh HOOK và ảnh LOOK 1 không phụ kiện; từ LOOK 2 mới thêm phụ kiện như kịch bản ghi.' : mode==='hook'? 'Phần HOOK của đoạn 1 tuyệt đối không phụ kiện; phụ kiện chỉ khi kịch bản ghi rõ trong desc của shot.' : 'Phụ kiện (nếu scene có) ghi rõ đúng phụ kiện của đoạn mở đầu scene.')+' Không chữ, không logo mới, không watermark.'+fashionSettingLawB(mode, st),
+    'anchor_prompt: prompt TIẾNG ANH tạo ẢNH MẶC THỬ NỀN của cả video (nhân vật mặc bộ đồ của cảnh 1, toàn thân trước bối cảnh cố định) — cũng chứa CHARACTER LOCK + OUTFIT LOCK nguyên văn như trên; ảnh này làm khung neo mặt/dáng/trang phục cho mọi cảnh.'+(mode==='mix'? ' Riêng kiểu 1 MÓN NHIỀU KIỂU (1MNK): prompts KHÔNG theo scene — prompts là ảnh mặc thử RIÊNG của TỪNG LOOK theo thứ tự: mục đầu = ảnh HOOK (nhân vật mặc món NEO SAI CÁCH — khoác hờ lên đồ mặc nhà, dép lê, dáng bối rối; OUTFIT LOCK vẫn khóa theo ảnh SP của món neo), các mục tiếp theo = ảnh mặc thử của LOOK 1..5 đúng thứ tự look trong kịch bản. Ảnh HOOK của 1MNK gen RIÊNG theo từng dự án (nhân vật BẢN MỘC: tóc tự nhiên, không makeup, đồ mặc nhà + món neo mặc sai) — KHÁC ảnh hook chuẩn dùng lại của BH1. OUTFIT LOCK 2 TẦNG cho mọi ảnh 1MNK: món NEO khóa cứng tuyệt đối y hệt ảnh SP neo; món phối tự do theo look; mỗi look đổi toàn bộ tóc + makeup + phụ kiện + giày (món NEO + món phối của look đó, tóc/makeup theo hair_makeup của look, đứng thẳng toàn thân giữa khung khoe trọn bộ); MÓN NEO phải GIỐNG HỆT nhau trong MỌI ảnh — cùng khóa bằng ảnh SP của món neo; anchor_prompt = ảnh mặc thử của LOOK 1 (neo + món phối 1).' : '')+(mode==='hook'? ' Riêng kiểu BIẾN HÌNH 1 BỘ (BH1): prompts gồm đúng 3 mục theo thứ tự — [0] ẢNH HOOK CHUẨN của nhân vật (bản mộc: tóc búi, KHÔNG makeup, đồ thùng thình, dép lê, thần thái đời thường; ảnh này tạo 1 lần theo nhân vật và dùng lại mọi dự án BH1), [1] ảnh mặc thử CHÍNH DIỆN của bộ SP, [2] ảnh mặc thử LƯNG/NGHIÊNG của bộ SP (khóa cả chi tiết mặt sau, chống bịa phần lưng). MỌI prompt ảnh BH1 (cả 3 mục và anchor_prompt) BẮT BUỘC chứa thêm nguyên văn 2 khối: "BACKGROUND LOCK: the EXACT same background in every image — same wall and floor, same lighting, same shadows; the background NEVER changes between the hook image and the try-on images." và "POSITION LOCK: the woman stands in the EXACT same position in every image — center frame, full body head to toe, same camera distance, same framing; ONLY her outfit, hair and makeup change." Ảnh hook chuẩn khóa bộ ĐỒ ĐỜI THƯỜNG bằng mô tả tiếng Anh cụ thể NGAY trong khối OUTFIT LOCK (bộ đời thường không có ảnh SP — ngoại lệ duy nhất được mô tả trang phục bằng chữ); 2 ảnh mặc thử khóa bộ SP bằng ảnh SP tham chiếu như thường; anchor_prompt = ảnh mặc thử CHÍNH DIỆN.' : ''),
+    'Trả về JSON THUẦN: {"anchor_prompt":"...","prompts":[{"kf_prompt":"..."}]} — '+(mode==='mix'? 'gồm đúng 1 + số look mục: mục đầu là ảnh mặc thử HOOK, tiếp theo là ảnh mặc thử của LOOK 1..N theo đúng thứ tự look trong kịch bản' : mode==='hook'? 'gồm đúng 3 mục: [0] ảnh hook chuẩn (bản mộc), [1] ảnh mặc thử chính diện, [2] ảnh mặc thử lưng/nghiêng' : 'đúng '+a.scenes.length+' mục, theo thứ tự cảnh')+'.' ].join('\n');
   return askChatJSON(sys, usr);
 }
 async function fashionCallB2(prod, st, a){
@@ -3229,14 +3403,20 @@ async function fashionCallB2(prod, st, a){
     'PROFILE: '+JSON.stringify(a.profile||{}),
     'Giọng thoại đã chốt: '+vc.gender+', '+vc.region+' (giọng '+vc.area+'), cảm xúc: '+(vc.emotion||'tự nhiên, giàu năng lượng')+'.',
     'CÁC CẢNH ĐÃ CHỐT:\n'+a.scenes.map((s,i)=> 'Cảnh '+(i+1)+' ('+(s.dur||st.sceneDur||10)+' giây):\n- Mục đích: '+(s.purpose||'')+'\n- Kịch bản/bảng shot: '+(s.scene_script||'')+(mode==='talk'? '\n- Lời thoại (nhúng NGUYÊN VĂN vào vid_prompt, không sửa một chữ): '+s.dialogue : '')+'\n- Trạng thái cuối cảnh: '+(s.end_state||'')).join('\n'),
-    'LUẬT B2 — mỗi vid_prompt viết bằng TIẾNG ANH 100% ở toàn bộ phần KHUNG (khối khóa, timeline, ghi chú camera) — phần tiếng Việt DUY NHẤT được phép là lời thoại nguyên văn nhúng trong timeline — và PHẢI chứa nguyên văn các khối: (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." và ghi rõ kiểu tóc + makeup của bộ trong cảnh. (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." — khối này ghi ĐÚNG 1 LẦN ở đầu prompt; TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt hay vào timeline dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ trong bất kỳ shot nào) — trang phục được khóa bằng ẢNH SP THAM CHIẾU + ẢNH CHUẨN, không khóa bằng chữ. (3) "CAMERA LOCK — JUMP CUTS ONLY: every shot is filmed with a STATIC, locked-off camera at one fixed angle and one fixed framing; the camera NEVER moves inside a shot — no push-in, no slow zoom, no dolly, no pan, no tracking, no handheld drift. Every change of angle or framing happens as a hard JUMP CUT to a new static shot." (4) TIMELINE CHI TIẾT: từng shot đúng 1 dòng "<từ giây>–<đến giây>s — Shot <số>: <khung hình + hành động> | Camera: <góc máy cố định — jump cut> | '+(mode==='talk'? 'Dialogue: <phần thoại nguyên văn tiếng Việt của shot>' : 'nhạc trend, không thoại')+'", các khoảng giây cộng dồn đúng bằng thời lượng cảnh.'+(mode==='mix'? ' RIÊNG PHỐI NHIỀU KIỂU: mốc giây trong timeline là mốc TUYỆT ĐỐI trong clip theo cửa sổ của bộ đã chốt trong kịch bản (Bộ 1 bắt đầu 0.0s, Bộ 2 và Bộ 3 nối tiếp đúng cửa sổ) — giữ nguyên span đã chốt, không dồn mốc về 0.' : '')+(mode==='talk'? ' (5) "VOICE PROFILE: the woman speaks VIETNAMESE with this exact voice — gender, regional accent and emotion filled in English from the Giọng thoại đã chốt line; she sounds like an adult woman; natural, lively delivery like a real TikTok fashion reviewer — never flat, never robotic, never monotone." + khối "VOICE COMPLETION (mandatory): the woman starts speaking immediately at second 0 with the exact first word of the dialogue, adjusts her pace so the ENTIRE dialogue finishes exactly by the final second of this clip, with NO silent empty tail; every word spoken exactly once, in order." — nhúng NGUYÊN VĂN toàn bộ dialogue của cảnh vào vid_prompt. Kiểu Nói TUYỆT ĐỐI không phụ kiện trong mọi shot.' : mode==='mix'? ' (5) PHỐI NHIỀU KIỂU: timeline bám ĐÚNG bảng shot đã chốt của bộ (đúng số shot, đúng mốc giây cửa sổ của bộ trong clip); MỌI shot nhân vật đứng GIỮA KHUNG, TOÀN THÂN, khung hình tĩnh cố định y hệt nhau suốt video; prompt của cảnh này tham chiếu ảnh mặc thử của ĐÚNG bộ này — OUTFIT LOCK khóa theo ảnh mặc thử đó; đổi bộ CHỈ bằng JUMP CUT tại chỗ ở ranh giới giữa các bộ — TUYỆT ĐỐI KHÔNG vật che ống kính, KHÔNG xoay biến hình, KHÔNG khung nối như Transition; phụ kiện theo đúng kịch bản của bộ (bộ 1 không phụ kiện, từ bộ 2 mới có); nhạc trend, không thoại, không VOICE PROFILE.' : ' (5) TRANSITION: timeline bám ĐÚNG bảng multi-shot đã chốt (đúng số shot, đúng mốc giây); đổi bộ/màu CHỈ tại shot có vật che ống kính hoặc chuyển động xoay; phụ kiện ghi rõ theo từng đoạn/bộ và không tự nhảy giữa các shot trong cùng đoạn; scene 2 phải MỞ ĐÚNG khung nối — shot đầu của scene 2 giống hệt shot cuối của scene 1 (cùng tư thế khóa, cùng bộ đồ, cùng khung hình).'),
+    'LUẬT B2 — mỗi vid_prompt viết bằng TIẾNG ANH 100% ở toàn bộ phần KHUNG (khối khóa, timeline, ghi chú camera) — phần tiếng Việt DUY NHẤT được phép là lời thoại nguyên văn nhúng trong timeline — và PHẢI chứa nguyên văn các khối: (1) "CHARACTER LOCK: the woman\'s face and her body shape and proportions are 100% IDENTICAL to the character reference image in every shot — exactly the same face, same features, same body proportions; never beautify, reshape, slim or swap her face or body." và ghi rõ kiểu tóc + makeup của bộ trong cảnh. (2) "OUTFIT LOCK: she wears EXACTLY the outfit shown in the reference product image — same color, same cut, same details; do not redesign it, do not add or remove any detail." — khối này ghi ĐÚNG 1 LẦN ở đầu prompt; TUYỆT ĐỐI KHÔNG chép mô tả trang phục từ phiếu SP vào prompt hay vào timeline dưới dạng văn xuôi (không liệt kê loại đồ, màu, cổ, tay, form, chất liệu bằng chữ trong bất kỳ shot nào) — trang phục được khóa bằng ẢNH SP THAM CHIẾU + ẢNH CHUẨN, không khóa bằng chữ. (3) "CAMERA LOCK — JUMP CUTS ONLY: every shot is filmed with a STATIC, locked-off camera at one fixed angle and one fixed framing; the camera NEVER moves inside a shot — no push-in, no slow zoom, no dolly, no pan, no tracking, no handheld drift. Every change of angle or framing happens as a hard JUMP CUT to a new static shot." (4) TIMELINE CHI TIẾT: từng shot đúng 1 dòng "<từ giây>–<đến giây>s — Shot <số>: <khung hình + hành động> | Camera: <góc máy cố định — jump cut> | '+(mode==='talk'? 'Dialogue: <phần thoại nguyên văn tiếng Việt của shot>' : 'nhạc trend, không thoại')+'", các khoảng giây cộng dồn đúng bằng thời lượng cảnh.'+(mode==='mix'? ' RIÊNG 1 MÓN NHIỀU KIỂU (1MNK): mốc giây trong timeline là mốc giây trong ĐOẠN 8 giây của chính prompt đó (0–8s) theo bảng shot đã chốt của đoạn — giữ nguyên span đã chốt.' : '')+(mode==='hook'? ' RIÊNG BIẾN HÌNH 1 BỘ (BH1): mốc giây là mốc riêng trong từng đoạn 8 giây theo bảng shot đã chốt.' : '')+' (4b) CHUẨN TIMELINE 4 TRƯỜNG — áp cho MỌI vid_prompt thời trang (Nói / Transition / 1MNK / BH1): mỗi dòng timeline của TỪNG shot bắt buộc theo mẫu: "<mốc giây bắt đầu–kết thúc>s — Camera: <cỡ khung: full body / medium / close-up + góc máy: front / side / back / three-quarter + static locked-off camera, jump cut> | Action: <hành động CHI TIẾT: tay làm gì, chân bước thế nào, hướng nhìn đi đâu, biểu cảm gì> | Outfit: <trạng thái trang phục/vải khi liên quan: tà váy xòe theo bước đi, vải ôm/rũ, chi tiết nào lộ ra>". TUYỆT ĐỐI KHÔNG viết hành động chung chung kiểu "tạo dáng đẹp", "đứng khoe váy", "posing beautifully", "showing off the outfit" — thiếu trường Camera hoặc Action, hoặc mô tả chung chung, là prompt LỖI và bị viết lại.'+(mode==='talk'? ' (5) "VOICE PROFILE: the woman speaks VIETNAMESE with this exact voice — gender, regional accent and emotion filled in English from the Giọng thoại đã chốt line; she sounds like an adult woman; natural, lively delivery like a real TikTok fashion reviewer — never flat, never robotic, never monotone." + khối "VOICE COMPLETION (mandatory): the woman starts speaking immediately at second 0 with the exact first word of the dialogue, adjusts her pace so the ENTIRE dialogue finishes exactly by the final second of this clip, with NO silent empty tail; every word spoken exactly once, in order." — nhúng NGUYÊN VĂN toàn bộ dialogue của cảnh vào vid_prompt. Kiểu Nói TUYỆT ĐỐI không phụ kiện trong mọi shot.' : mode==='mix'? ' (5) 1 MÓN NHIỀU KIỂU (1MNK): video gồm 2 ĐOẠN, mỗi đoạn 1 vid_prompt riêng; timeline của mỗi đoạn bám ĐÚNG bảng shot đã chốt của đoạn đó (đúng số shot, đúng mốc giây 0–8s trong đoạn); ĐOẠN 1 mở bằng phần HOOK (mặc sai món neo) và shot biến hình là JUMP CUT TẠI CHỖ từ shot hook cuối sang LOOK đầu tiên; TEXT HOOK và nhãn LOOK 1–5 là overlay ở khâu ghép bằng font Baloo 2 ExtraBold (chữ trắng viền đen) theo đúng nội dung + icon + mốc giây đạo diễn đã xuất — ghi đủ 3 nhịp text hook trong vid_prompt của ĐOẠN 1 dưới dạng ghi chú "TEXT OVERLAY (added in editing, do NOT render): ..." và TUYỆT ĐỐI KHÔNG render chữ lên video: no text, no captions, no letters, no words anywhere in the video frames; đầu mỗi vid_prompt BẮT BUỘC có khối REFERENCE MAP khớp đúng thứ tự ảnh app đẩy — ĐOẠN 1 ghi nguyên văn: "REFERENCE MAP: IMAGE 1 = hook image; IMAGE 2 = LOOK 1 try-on; IMAGE 3 = LOOK 2 try-on." ĐOẠN 2 ghi: "REFERENCE MAP: IMAGE 1 = LOOK 3 try-on; IMAGE 2 = LOOK 4 try-on; IMAGE 3 = LOOK 5 try-on." — và TỪNG shot trong timeline ghi rõ diễn theo IMAGE số mấy (vd "per IMAGE 2"); mỗi look khóa bằng đúng ảnh mặc thử riêng của look đó; thiếu khối REFERENCE MAP là prompt LỖI; MỌI shot nhân vật đứng GIỮA KHUNG, TOÀN THÂN, khung hình tĩnh cố định y hệt nhau; món neo xuất hiện trong MỌI look; đổi look CHỈ bằng JUMP CUT tại chỗ — TUYỆT ĐỐI KHÔNG vật che ống kính, KHÔNG xoay biến hình, KHÔNG khung nối như Transition; OUTFIT LOCK 2 TẦNG: món neo khóa cứng tuyệt đối y hệt ảnh SP trong hook và mọi look; món phối tự do theo look; mỗi look đổi toàn bộ tóc + makeup + phụ kiện + giày theo đúng kịch bản; nhạc trend, không thoại, không VOICE PROFILE.' : mode==='hook'? ' (5) BIẾN HÌNH 1 BỘ (BH1): video gồm 2 ĐOẠN 8 giây, mỗi đoạn 1 vid_prompt riêng. ĐOẠN 1 — timeline bám đúng bảng shot đã chốt (phần hook ~4 giây đầu bằng ĐỒ ĐỜI THƯỜNG, điểm JUMP CUT BIẾN HÌNH TẠI CHỖ ở shot chuyển, rồi các shot toàn thân đầu tiên của bộ SP); đầu mỗi vid_prompt BẮT BUỘC có khối REFERENCE MAP khớp đúng thứ tự ảnh app đẩy — ĐOẠN 1 ghi nguyên văn: "REFERENCE MAP: IMAGE 1 = standard hook image (everyday outfit); IMAGE 2 = front try-on image (the SP outfit)." ĐOẠN 2 ghi: "REFERENCE MAP: IMAGE 1 = front try-on image; IMAGE 2 = back/side try-on image." — và TỪNG shot trong timeline ghi rõ diễn theo IMAGE số mấy (vd "per IMAGE 2"); vid_prompt đoạn 1 tham chiếu 2 ảnh: IMAGE 1 = ảnh hook chuẩn (đồ đời thường), IMAGE 2 = ảnh mặc thử chính diện (bộ SP). TEXT HOOK là overlay ở khâu ghép bằng font Baloo 2 ExtraBold (chữ trắng viền đen) theo đúng nội dung + icon + mốc giây đạo diễn đã xuất — ghi 2 nhịp text hook dưới dạng ghi chú "TEXT OVERLAY (added in editing, do NOT render): ..." và TUYỆT ĐỐI KHÔNG render chữ lên video: no text, no captions, no letters, no words anywhere in the video frames. ĐOẠN 2 — timeline bám ĐÚNG bảng shot đã chốt (chuỗi pose toàn thân nhiều góc) và 2 dòng timeline CUỐI phải là 2 SHOT CẬN CHI TIẾT theo đúng thứ tự: cận trước (front close-up: collar, chest and fabric detail) rồi cận sau (back close-up); vid_prompt đoạn 2 tham chiếu đúng 1 ảnh: ảnh chuẩn (bộ SP). NHỊP BH1: mọi shot sau hook đúng 1,5 giây theo bảng shot; cú biến hình ở đoạn 1 cắt GIỮA CHUYỂN ĐỘNG tại mốc transform_at ghi trong kịch bản (đổi đồng loạt đồ + tóc + makeup + thần thái); shot CUỐI của đoạn 2 là shot LOOP lặp lại pose của shot ngay sau biến hình. PHẦN SAU BIẾN HÌNH LÀ CHUỖI POSE TẠI CHỖ: nhân vật đứng yên đúng 1 vị trí trong cả 2 đoạn, mỗi shot đổi 1 pose kèm chuyển động nhỏ (vuốt tóc, chỉnh váy, chống hông, nhìn qua vai) — trường Action của mỗi dòng timeline mô tả chi tiết POSE (tay đặt đâu, chân chéo hay thẳng, đầu nghiêng, mắt nhìn đâu); TUYỆT ĐỐI KHÔNG bước đi, KHÔNG di chuyển vị trí. Nhạc trend, không thoại, không VOICE PROFILE.' : ' (5) TRANSITION: timeline bám ĐÚNG bảng multi-shot đã chốt (đúng số shot, đúng mốc giây); đổi bộ/màu CHỈ tại shot có vật che ống kính hoặc chuyển động xoay; phụ kiện ghi rõ theo từng đoạn/bộ và không tự nhảy giữa các shot trong cùng đoạn; scene 2 phải MỞ ĐÚNG khung nối — shot đầu của scene 2 giống hệt shot cuối của scene 1 (cùng tư thế khóa, cùng bộ đồ, cùng khung hình).'),
     fashionSettingLawB(mode, st),
     'Trả về JSON THUẦN: {"prompts":[{"vid_prompt":"..."}]} — đúng '+a.scenes.length+' mục, theo thứ tự cảnh.' ].join('\n');
   return askChatJSON(sys, usr);
 }
-function fashionBlocksOk(kf, vid){
+function fashionBlocksOk(kf, vid, mode){
   const has=(t,r)=> r.test(String(t||''));
-  return has(kf,/CHARACTER LOCK/) && has(kf,/OUTFIT LOCK/) && has(vid,/CHARACTER LOCK/) && has(vid,/OUTFIT LOCK/) && has(vid,/JUMP CUT/);
+  if(!(has(kf,/CHARACTER LOCK/) && has(kf,/OUTFIT LOCK/) && has(vid,/CHARACTER LOCK/) && has(vid,/OUTFIT LOCK/) && has(vid,/JUMP CUT/))) return false;
+  if((mode==='hook'||mode==='mix') && !has(vid,/REFERENCE MAP/)) return false;
+  const v=String(vid||'');
+  if(/tạo dáng đẹp|đứng khoe váy|posing beautifully|showing off the outfit/i.test(v)) return false;
+  const lines=v.split('\n').map(x=> x.trim()).filter(x=> /\d+(?:[.,]\d+)?\s*[–—-]\s*\d+(?:[.,]\d+)?\s*s/.test(x));
+  if(!lines.length) return false;
+  return lines.every(l=> /Camera:/.test(l) && /(Action:|Hành động:)/.test(l));
 }
 async function genScriptFashion(prod, st){
   const mode=fashionModeOf(st);
@@ -3250,14 +3430,31 @@ async function genScriptFashion(prod, st){
       prevEnd=String(s.end_state||''); }
     await fashionGateTalk(scenes, st, prod);
   } else if(mode==='mix'){
-    let prevEnd=''; const total=fashionMixDurOf(st);
-    a.scenes.slice(0,3).forEach((s,i)=>{ const win=fashionMixWin(total,i);
-      const shots=(Array.isArray(s.shots)? s.shots : []).map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||'') }));
-      scenes.push({ purpose:String(s.purpose||('Bộ '+(i+1))), scene_script:'', dialogue:'', end_state:String(s.end_state||''), prev_end_state:prevEnd, kf_prompt:'', sb_prompt:'', vid_prompt:'', dur:win.len, shots, outfit:String(s.outfit||''), hair_makeup:String(s.hair_makeup||'') });
+    let prevEnd=''; const neoShort=String(a.neo_short||'');
+    a.scenes.slice(0,2).forEach((s,i)=>{ const shots=(Array.isArray(s.shots)? s.shots : []).map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||''), kind:String(sh.kind||'full'), look_no:+(sh.look_no||0)||0, outfit:String(sh.outfit||''), hair_makeup:String(sh.hair_makeup||'') }));
+      scenes.push({ purpose:String(s.purpose||(i===0? 'ĐOẠN 1 — hook + look đầu' : 'ĐOẠN 2 — các look còn lại')), scene_script:'', dialogue:'', end_state:String(s.end_state||''), prev_end_state:prevEnd, kf_prompt:'', sb_prompt:'', vid_prompt:'', dur:8, shots, outfit:String(s.outfit||''), hair_makeup:String(s.hair_makeup||''), hook_text:Array.isArray(s.hook_text)? normHookBeats(s.hook_text) : [] });
       prevEnd=String(s.end_state||''); });
-    if(scenes.length<3) return null;
-    await fashionGateMix(scenes, st, prod);
-    scenes.forEach((sc,i)=>{ const win=fashionMixWin(total,i); sc.scene_script='BỘ '+(i+1)+'/3 — cửa sổ '+win.from+'–'+win.to+'s của clip '+total+'s'+(sc.outfit? ' · Bộ: '+sc.outfit : '')+(sc.hair_makeup? ' · Tóc/makeup: '+sc.hair_makeup : '')+':\n'+sc.shots.map((sh,k)=> (k+1)+'. '+(sh.span||'')+' — '+(sh.desc||'')).join('\n'); });
+    if(scenes.length<2) return null;
+    await fashionGateMix(scenes, st, prod, neoShort);
+    const nLooks=[...new Set(scenes.flatMap(sc=> sc.shots.map(sh=> sh.look_no)))].filter(n=> n>=1).length;
+    scenes.forEach((sc,i)=>{ const lines=[];
+      if(i===0 && sc.hook_text && sc.hook_text.length) lines.push('Text hook (overlay Baloo 2 khi dựng):\n'+hookBeatsText(sc.hook_text));
+      let curLook=-1;
+      sc.shots.forEach(sh=>{ if(sh.look_no!==curLook){ curLook=sh.look_no; lines.push(sh.look_no===0? '— PHẦN HOOK (mặc sai món neo)' : '— LOOK '+sh.look_no+'/'+nLooks+(sh.outfit? ' · Bộ: '+sh.outfit : '')+(sh.hair_makeup? ' · Tóc/makeup: '+sh.hair_makeup : '')); }
+        lines.push((sh.span||'')+' — '+(sh.desc||'')); });
+      sc.scene_script=(i===0? 'ĐOẠN 1 — HOOK + LOOK ĐẦU (8 giây)' : 'ĐOẠN 2 — CÁC LOOK CÒN LẠI (8 giây)')+'\n'+lines.join('\n'); });
+  } else if(mode==='hook'){
+    let prevEnd='';
+    a.scenes.slice(0,2).forEach((s,i)=>{ const shots=(Array.isArray(s.shots)? s.shots : []).map(sh=>({ span:String(sh.span||''), desc:String(sh.desc||''), kind:String(sh.kind||'full') }));
+      let tAt=String(s.transform_at||'');
+      if(i===0 && !tAt){ const hk=shots.filter(sh=> sh.kind==='hook'); if(hk.length){ const mm=String(hk[hk.length-1].span||'').match(/([\d.]+)\s*s\s*$/); if(mm) tAt=mm[1]+'s'; } }
+      scenes.push({ purpose:String(s.purpose||(i===0? 'ĐOẠN 1 — hook + biến hình + bộ đầu' : 'ĐOẠN 2 — pose + cận chi tiết + loop')), scene_script:'', dialogue:'', end_state:String(s.end_state||''), prev_end_state:prevEnd, kf_prompt:'', sb_prompt:'', vid_prompt:'', dur:8, shots, outfit:String(s.outfit||''), hair_makeup:String(s.hair_makeup||''), hook_outfit:String(s.hook_outfit||''), transform_at:tAt, hook_text:Array.isArray(s.hook_text)? normHookBeats(s.hook_text) : [] });
+      prevEnd=String(s.end_state||''); });
+    if(scenes.length<2) return null;
+    await fashionGateHook(scenes, st, prod);
+    scenes.forEach((sc,i)=>{ if(i===0){ sc.scene_script='ĐOẠN 1 — HOOK + BIẾN HÌNH + BỘ ĐẦU (8 giây)'+(sc.transform_at? '\nĐiểm biến hình: ~'+sc.transform_at+' (cắt GIỮA CHUYỂN ĐỘNG — canh drop nhạc tại mốc này)' : '')+(sc.hook_outfit? '\nĐồ đời thường (phần hook): '+sc.hook_outfit : '')+(sc.outfit? '\nBộ SP: '+sc.outfit : '')+(sc.hook_text&&sc.hook_text.length? '\nText hook (overlay Baloo 2 khi dựng):\n'+hookBeatsText(sc.hook_text) : '')+'\n'+sc.shots.map((sh,k)=> (k+1)+'. '+(sh.span||'')+' — '+(sh.desc||'')+(sh.kind==='hook'? ' [HOOK]' : '')).join('\n'); }
+      else { sc.scene_script='ĐOẠN 2 — POSE + 2 SHOT CẬN CHI TIẾT + LOOP (8 giây)'+(sc.outfit? '\nBộ SP: '+sc.outfit : '')+'\n'+sc.shots.map((sh,k)=> (k+1)+'. '+(sh.span||'')+' — '+(sh.desc||'')+(sh.kind==='closeup-front'? ' [CẬN CHI TIẾT TRƯỚC]' : sh.kind==='closeup-back'? ' [CẬN CHI TIẾT SAU]' : sh.kind==='loop'? ' [LOOP — lặp pose shot sau biến hình]' : '')).join('\n'); } });
+
   } else {
     let prevEnd='';
     a.scenes.slice(0,2).forEach((s,i)=>{ const dur=fashionDurOf(st,i);
@@ -3270,20 +3467,24 @@ async function genScriptFashion(prod, st){
   }
   const profile=Object.assign({}, a.profile||{}, { fashionMode:mode, specSheet:a.spec||null });
   if(mode==='mix') profile.mixItems=Array.isArray(a.mix_items)? a.mix_items : null;
+  if(mode==='mix'){ profile.lookCount=[...new Set(scenes.flatMap(sc=> (sc.shots||[]).map(sh=> +(sh.look_no||0))))].filter(n=> n>=1).length; profile.neoShort=String(a.neo_short||''); profile.lookSeg=scenes.map(sc=> [...new Set((sc.shots||[]).map(sh=> +(sh.look_no||0)))].filter(n=> n>=1).length); }
+  if(mode==='hook') profile.hookText=(scenes[0]&&scenes[0].hook_text)||[];
   const ctx={ spec:a.spec||{}, profile:a.profile||{}, scenes };
   let b1=await fashionCallB1(prod, st, ctx); if(!b1) b1=await fashionCallB1(prod, st, ctx);
   let b2=await fashionCallB2(prod, st, ctx); if(!b2) b2=await fashionCallB2(prod, st, ctx);
-  const merge=()=>{ scenes.forEach((sc,i)=>{ const p1=b1&&Array.isArray(b1.prompts)? b1.prompts[i] : null; const p2=b2&&Array.isArray(b2.prompts)? b2.prompts[i] : null;
+  const merge=()=>{ if(mode==='mix'){ const lk=(b1&&Array.isArray(b1.prompts)? b1.prompts : []).map(p=> String((p&&p.kf_prompt)||'')); profile.lookKf=lk; scenes.forEach((sc,i)=>{ const p2=b2&&Array.isArray(b2.prompts)? b2.prompts[i] : null; if(p2&&p2.vid_prompt) sc.vid_prompt=String(p2.vid_prompt); const mine=[...new Set((sc.shots||[]).map(sh=> +(sh.look_no||0)))].sort((x,y)=> x-y); const parts=mine.filter(n=> lk[n]).map(n=> (n===0? 'HOOK' : 'LOOK '+n)+': '+lk[n]); if(parts.length) sc.kf_prompt=parts.join('\n'); }); return; } scenes.forEach((sc,i)=>{ const p1=b1&&Array.isArray(b1.prompts)? b1.prompts[i] : null; const p2=b2&&Array.isArray(b2.prompts)? b2.prompts[i] : null;
     if(p1&&p1.kf_prompt) sc.kf_prompt=String(p1.kf_prompt);
     if(p2&&p2.vid_prompt) sc.vid_prompt=String(p2.vid_prompt); }); };
   merge();
-  if(scenes.some(sc=> !fashionBlocksOk(sc.kf_prompt, sc.vid_prompt))){
+  if(mode==='hook' && b1 && Array.isArray(b1.prompts) && b1.prompts[2] && b1.prompts[2].kf_prompt) profile.tryonBack=String(b1.prompts[2].kf_prompt);
+  if(scenes.some(sc=> !fashionBlocksOk(sc.kf_prompt, sc.vid_prompt, mode) || (mode==='hook' && !((sc.kf_prompt||'').includes('BACKGROUND LOCK') && (sc.kf_prompt||'').includes('POSITION LOCK'))))){
     const b1b=await fashionCallB1(prod, st, ctx); if(b1b) b1=b1b;
     const b2b=await fashionCallB2(prod, st, ctx); if(b2b) b2=b2b;
     merge();
+    if(mode==='hook' && b1 && Array.isArray(b1.prompts) && b1.prompts[2] && b1.prompts[2].kf_prompt) profile.tryonBack=String(b1.prompts[2].kf_prompt);
   }
   let filled=0;
-  scenes.forEach(sc=>{ if(sc.kf_prompt&&sc.vid_prompt) filled++; if(!fashionBlocksOk(sc.kf_prompt, sc.vid_prompt)) sc.fashionFlag=true; });
+  scenes.forEach(sc=>{ if(sc.kf_prompt&&sc.vid_prompt) filled++; if(!fashionBlocksOk(sc.kf_prompt, sc.vid_prompt, mode)) sc.fashionFlag=true; if(mode==='hook' && !((sc.kf_prompt||'').includes('BACKGROUND LOCK') && (sc.kf_prompt||'').includes('POSITION LOCK'))) sc.fashionFlag=true; });
   return { profile, scenes, anchor_prompt:String((b1&&b1.anchor_prompt)||''), promptsOk: filled===scenes.length };
 }
 
@@ -3362,7 +3563,7 @@ function createAutoProject(prod, st, version){
     exprText: emotionText(st), retryLimit: st.retry,
     fmtKind: st.format, fashionMode: st.format==='fashion'? (((st.fmtStore||{}).fashion||{}).fashMode||'talk') : '', boardMode: st.format==='fashion'? 'kf' : (st.boardMode==='board'?'board':'kf'), noPrice: !!st.noPrice, idea: prod.note||'', category: prod.category||'', sceneDur: st.sceneDur||10, stylePara:'', caption:'', assembly:Object.assign({}, ASM_DEFAULTS),
     segments:[], createdAt:Date.now(), auto:true };
-  const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='mix')? 3 : st.scenes;
+  const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='hook')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='mix')? 2 : st.scenes;
   for(let i=0;i<nSegF;i++) p.segments.push(newSegment(i));
   S.projects.unshift(p); return p;
 }
@@ -3444,8 +3645,13 @@ async function scriptIntoProject(proj, prod, st){
     proj.schema='v3'; proj.scriptMode='v3';
     proj.script2={ profile:v2.profile, voice:voiceProfile(st) };
     if(isFashion) proj.fashionMode=(v2.profile&&v2.profile.fashionMode)||proj.fashionMode||'';
+    if(isFashion && (proj.fashionMode==='hook' || proj.fashionMode==='mix')) proj.script2.scenes=v2.scenes||[]; /* V10.53: giữ scenes thô (hook_text + shots từng look) để dựng overlay chữ lúc ghép */
     proj.anchorPrompt=v2.anchor_prompt||''; proj.promptsPending=(v2.promptsOk===false);
     proj.sceneDur=st.sceneDur||10;
+    if(isFashion){ proj.charPackId=st.activeChar||proj.charPackId||''; const fmInit=(v2.profile&&v2.profile.fashionMode)||''; if(fmInit==='hook'){ ensureBackImg(proj); const pkF=(st.charLib||[]).find(c=>c.id===proj.charPackId); const s0F=proj.segments[0]; if(pkF && pkF.hookStd && s0F && s0F.kf.status!=='done'){ s0F.kf={ status:'done', url:pkF.hookStd, approved:true, error:'', fromStd:true }; } } if(fmInit==='mix'){ ensureLookImgs(proj); } } /* V10.53: họ Biến hình — nhớ nhân vật nguồn, BH1 tự áp ảnh hook chuẩn nếu nhân vật đã có, 1MNK khởi tạo 6 slot ảnh look */
+    if(isFashion){ /* V10.52: số scene thời trang linh hoạt (1MNK = 1 hook + 5 look; BH1 = 2 đoạn) — nới đoạn cho khớp kịch bản; chỉ thu các đoạn cuối CHƯA sản xuất */
+      while(proj.segments.length<v2.scenes.length) proj.segments.push(newSegment(proj.segments.length));
+      while(proj.segments.length>v2.scenes.length){ const lastS=proj.segments[proj.segments.length-1]; const busyS=(lastS.kf&&lastS.kf.status!=='idle')||(lastS.vid&&lastS.vid.status!=='idle')||(lastS.board&&lastS.board.status!=='idle'); if(busyS) break; proj.segments.pop(); } }
     v2.scenes.forEach((sc,i)=>{ const sg=proj.segments[i]; if(!sg) return;
       sg.scene2={ purpose:sc.purpose||'', dialogue:sc.dialogue||'', end_state_text:sc.end_state||'',
         start_state:{character:'',product:'',camera:'',environment:''},
@@ -3738,7 +3944,7 @@ async function genCaption(){
   const p=activeProject(); if(!p) return; toast('AI đang viết caption...');
   const ctx=['Sản phẩm: '+(p.product||p.name), p.category? 'Loại sản phẩm: '+p.category : '', p.points? 'Điểm bán hàng: '+p.points : '',
     'Lời thoại các cảnh: '+p.segments.map(s=>s.dialogue).filter(Boolean).join(' / '),
-    (p.script2&&p.script2.profile&&p.script2.profile.fashionMode==='mix')? 'ĐÂY LÀ VIDEO THỜI TRANG PHỐI NHIỀU KIỂU (1 món neo phối thành 3 bộ khác nhau): tiêu đề BẮT BUỘC chứa thông điệp ĐA NĂNG của món neo theo hướng "1 <loại món neo> phối 3 kiểu" (ví dụ: "1 chân váy phối 3 kiểu") — vẫn khoảng 5 từ và giữ đúng cấu trúc 2 dòng.' : ''].filter(Boolean).join('\n');
+    (p.script2&&p.script2.profile&&p.script2.profile.fashionMode==='mix')? ('ĐÂY LÀ VIDEO THỜI TRANG 1 MÓN NHIỀU KIỂU (1MNK — 1 món neo phối thành '+((p.script2.profile.lookCount)||3)+' bộ khác nhau): tiêu đề BẮT BUỘC chứa thông điệp ĐA NĂNG của món neo theo hướng "1 <loại món neo> phối '+((p.script2.profile.lookCount)||3)+' kiểu" — vẫn khoảng 5 từ và giữ đúng cấu trúc 2 dòng.') : ''].filter(Boolean).join('\n');
   try{
     const data=await aiChat([
         {role:'system',content:'Bạn viết caption đăng TikTok/Reels cho video affiliate. CẤU TRÚC BẮT BUỘC — CHỈ 2 DÒNG: dòng 1 là TIÊU ĐỀ giật tít khoảng 5 từ (4–6 từ) liên quan trực tiếp tới sản phẩm, đánh mạnh tâm lý tò mò / sợ bỏ lỡ, không chứa hashtag; dòng 2 là ĐÚNG 5 hashtag liên quan nhất tới sản phẩm và loại sản phẩm. KHÔNG viết thêm bất kỳ câu mô tả nào khác. Chỉ trả caption, không giải thích.'},
@@ -3791,6 +3997,29 @@ function asmPrevHTML(p){ const r=p.asmPrev; if(!r||!r.url) return ''; if(p.asmRe
   '<video src="'+esc(resolveUrl(r.url))+'" controls playsinline preload="metadata" style="width:100%; border-radius:12px; margin-top:6px"></video>'+
   '<div class="btnrow"><button class="btn small" onclick="App.downloadPrev()">⬇️ Tải bản ghép trước</button></div></details>'; }
 function downloadPrev(){ const p=activeProject(); if(p && p.asmPrev && p.asmPrev.url) downloadUrl(p.asmPrev.url, 'video-ghep-truoc.mp4'); }
+/* ================= V10.53: GHÉP HỌ BIẾN HÌNH — CROP CẬN + OVERLAY BALOO 2 ================= */
+function transformAtOf(p){ return (p.script2&&p.script2.scenes&&p.script2.scenes[0]&&p.script2.scenes[0].transform_at)||''; }
+async function makeCrops(){ const p=activeProject(); if(!p) return; if(fashionModeOfProj(p)!=='hook'){ toast('Chỉ BH1 mới có clip cận chi tiết'); return; }
+  const frontF=mediaFileName(p.anchorImg); const back=ensureBackImg(p); const backF=mediaFileName(back.url);
+  if(!frontF || !backF){ toast('Cần ảnh chuẩn (mặc thử chính diện) + ảnh mặc thử lưng đã lưu trên xưởng mới tạo được clip cận'); return; }
+  if(p.cropBusy) return; p.cropBusy=true; save(); renderProductionZone();
+  try{
+    const box={x:0.24,y:0.08,w:0.52,h:0.40};
+    const d1=await api('/v1/media/crop-clip',{method:'POST', body:JSON.stringify({ file:frontF, box, seconds:1.5 })});
+    const d2=await api('/v1/media/crop-clip',{method:'POST', body:JSON.stringify({ file:backF, box, seconds:1.5 })});
+    p.cropClips={ front:{file:d1.file, url:d1.url}, back:{file:d2.file, url:d2.url} };
+    toast('Đã tạo 2 clip cận chi tiết — ghép phim sẽ tự chèn vào cuối đoạn 2');
+  }catch(e){ toast('Tạo clip cận lỗi: '+String((e&&e.message)||e), 6000); }
+  p.cropBusy=false; save(); renderProductionZone(); }
+function parseSpanAB(sp){ const m=String(sp||'').match(/([\d.,]+)\s*[–—-]\s*([\d.,]+)/); if(!m) return null; return { a:parseFloat(m[1].replace(',','.')), b:parseFloat(m[2].replace(',','.')) }; }
+function buildFamOverlays(p){ const ovs=[]; const sc=(p.script2&&p.script2.scenes)||[];
+  const beats=normHookBeats((sc[0]&&sc[0].hook_text)||[]);
+  beats.forEach((b,i)=>{ if(!b.text) return; const st=parseFloat(String(b.at||'').replace(',','.')); const start=isFinite(st)? st : i*2; const nx=beats[i+1]? parseFloat(String(beats[i+1].at||'').replace(',','.')) : NaN; const end=isFinite(nx)? nx : Math.min(8, start+2.5); ovs.push({ text:b.text, icon:b.icon||'', start:+start.toFixed(2), end:+Math.max(start+0.5, end).toFixed(2) }); });
+  if(fashionModeOfProj(p)==='mix'){ const ranges={}; sc.forEach((sce,si)=>{ (sce.shots||[]).forEach(sh=>{ const ln=+sh.look_no||0; if(ln<1) return; const sp=parseSpanAB(sh.span); if(!sp) return; const a=si*8+sp.a, b=si*8+sp.b; if(!ranges[ln]) ranges[ln]={a,b}; else { ranges[ln].a=Math.min(ranges[ln].a,a); ranges[ln].b=Math.max(ranges[ln].b,b); } }); });
+    Object.keys(ranges).forEach(k=>{ const r=ranges[k]; ovs.push({ text:'LOOK '+k, icon:'', start:+r.a.toFixed(2), end:+r.b.toFixed(2) }); }); }
+  return ovs; }
+Object.assign(window.App,{ makeCrops });
+
 async function assembleNow(){
   const p=activeProject(); if(!p||asmBusy) return;
   const done=p.segments.filter(s=>s.vid&&s.vid.status==='done'&&s.vid.url);
@@ -3806,6 +4035,13 @@ async function assembleNow(){
     if(a.subOn){ const dlg=String(s.dialogue||'').replace(/\s+/g,' ').trim(); if(dlg){ const words=dlg.split(' '); const segDur=Number(s.dur)||10; const chunks=[]; for(let i=0;i<words.length;i+=6) chunks.push(words.slice(i,i+6)); const totalW=words.length; let acc=0;
       chunks.forEach(ch=>{ const st=segDur*acc/totalW; acc+=ch.length; const en=segDur*acc/totalW; cues.push({seg:ci, start:Math.round(st*100)/100, end:Math.round(en*100)/100, text:ch.join(' ')}); }); } }
   });
+  const famModeA=fashionModeOfProj(p);
+  if(famModeA==='hook'){ /* V10.53: BH1 — đoạn 2 chỉ lấy lát POSE (0–3.0s) + lát LOOP (6.0–7.5s) từ video gen; 2 shot cận là CLIP CROP từ ảnh mặc thử, chèn giữa */
+    const s1=done.find(x=>p.segments.indexOf(x)===0); const s2=done.find(x=>p.segments.indexOf(x)===1);
+    clips.length=0;
+    if(s1){ const f1=fname(s1.vid.url); if(f1) clips.push({file:f1}); }
+    if(s2){ const f2=fname(s2.vid.url); if(f2){ if(p.cropClips&&p.cropClips.front&&p.cropClips.back){ clips.push({file:f2, start:0, end:3.0}); clips.push({file:p.cropClips.front.file}); clips.push({file:p.cropClips.back.file}); clips.push({file:f2, start:6.0, end:7.5}); } else clips.push({file:f2}); } }
+  }
   const flowN=done.length-clips.length;
   if(!clips.length){ toast(flowN? 'Tất cả clip đã xong đều chưa nằm trong kho trên xưởng — hãy tải từng clip về rồi ghép ở CapCut' : 'Không đọc được tên file clip trên xưởng'); return; }
   if(flowN) toast('Có '+flowN+' đoạn chưa nhập kho nên không ghép trong app được — tải các đoạn đó về ghép thêm ở CapCut', 6000);
@@ -3814,6 +4050,7 @@ async function assembleNow(){
   asmBusy=true; p.asmResult={status:'processing', progress:0}; save(); renderProductionZoneKeepScroll();
   try{
     const payload={ clips, trim_silence: a.trimSilence!==false, speed: 1, upscale: S.settings.asmUpscale!==false };
+    if(hookFam(p)){ payload.trim_silence=false; const ovs=buildFamOverlays(p); if(ovs.length) payload.overlays=ovs; } /* V10.53: họ Biến hình — giữ nguyên mốc giây (không cắt khoảng lặng) + overlay chữ Baloo 2 theo mốc đạo diễn xuất */
     if(a.subOn && cues.length) payload.subtitles={ enabled:true, size:a.subSize||'vua', position:a.subPos||'duoi', style:a.subStyle||'tiktok', cues };
     const data=await api('/v1/assemble',{method:'POST', body:JSON.stringify(payload)});
     const tid=data.id||data.task_id; if(!tid) throw new Error('Xưởng không trả mã ghép');
@@ -3834,6 +4071,7 @@ function setAsmUpscale(v){ S.settings.asmUpscale=!!v; save(); }
 function asmHTML(p){
   const a=ensureAsm(p);
   return `
+  ${hookFam(p)?`<div class="muted" style="margin-bottom:8px">Họ Biến hình: chữ hook + nhãn LOOK overlay bằng font <b>Baloo 2 ExtraBold</b> (trắng viền đen) theo mốc giây đạo diễn xuất — video gen không chứa chữ.${fashionModeOfProj(p)==='hook'?` Điểm biến hình: <b>~${esc(transformAtOf(p)||'?')}</b> — canh drop nhạc tại mốc này khi qua CapCut.`:''}</div>${fashionModeOfProj(p)==='hook'?`<div class="btnrow" style="margin:0 0 8px"><button class="btn small" onclick="App.makeCrops()" ${p.cropBusy?'disabled':''}>✂️ ${p.cropClips?'Tạo lại 2 clip cận':'Tạo 2 clip cận (từ ảnh mặc thử)'}</button>${p.cropClips?'<span class="muted">Đã có 2 clip cận — ghép sẽ chèn vào cuối đoạn 2, thay 2 shot cận trong video gen.</span>':'<span class="muted">Chưa có clip cận — ghép tạm dùng nguyên đoạn 2.</span>'}</div>`:''}`:''}
   <label class="fl">Tự cắt khoảng lặng đầu/cuối mỗi cảnh</label>
   <div class="segbtn"><button class="${!a.trimSilence?'active':''}" onclick="App.setAsmBoolRender('trimSilence',false)">Tắt</button><button class="${a.trimSilence?'active':''}" onclick="App.setAsmBoolRender('trimSilence',true)">Bật</button></div>
 
@@ -3848,7 +4086,7 @@ function asmHTML(p){
   <div class="switchrow"><span style="flex:1; font-weight:700">Upscale 1080p — nét hơn, ghép lâu hơn khoảng 1–2 phút</span><span class="switch"><input type="checkbox" ${S.settings.asmUpscale!==false?'checked':''} onchange="App.setAsmUpscale(this.checked)"><i></i></span></div>
 
   <div class="btnrow"><button class="btn primary" onclick="App.assembleNow()" ${asmBusy?'disabled':''}>${asmBusy?'⏳ ĐANG GHÉP — chờ xưởng nối xong…':'🎬 GHÉP VIDEO NGAY TRONG APP'}</button></div>
-  ${asmResultHTML(p)}${asmPrevHTML(p)}
+  ${asmResultHTML(p)}${(hookFam(p)&&fashionModeOfProj(p)==='hook'&&p.asmResult&&p.asmResult.status==='done')?`<p class="muted">🎯 Điểm biến hình ở ~${esc(transformAtOf(p)||'?')} — qua CapCut nhớ canh drop nhạc đúng mốc này.</p>`:''}${asmPrevHTML(p)}
   <p class="muted">Ghép ngay: xưởng tự nối các đoạn theo đúng thứ tự cảnh + cắt khoảng lặng đầu/cuối mỗi cảnh (khi bật) → xem và tải video hoàn chỉnh ngay tại đây.</p>
   <div class="btnrow"><button class="btn" onclick="App.exportPackage()">📦 Xuất gói ghép + tải clip (dự phòng)</button></div>
   <p class="muted">Gửi cho t: các clip đã tải + file goi-ghep.json → t ghép bằng ffmpeg: cắt khoảng lặng → trả video hoàn chỉnh.</p>`;
