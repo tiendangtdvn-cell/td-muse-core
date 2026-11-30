@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.57</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.58</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -509,7 +509,7 @@ const DEFAULT_SETTINGS={ charMode:'review', bgImage:'', charRefs:[], template:'r
   region:'bac', voice:'nu-bac-chuan', scenes:3, sceneDur:10, ratio:'9:16', versions:1, noPrice:true,
   style:'chan-thuc', presets:[], hookStyle:'ai', speakMode:'tnhien',
   expression:'tnhien', animalTalk:false, retry:0, boardMode:'board', charLib:[], activeChar:'', char2:'', useChar2:false,
-  dialogue:true, format:'review', fmtStore:{},
+  dialogue:true, format:'review', fmtStore:{}, tplMulti:null, bulkConc:2,
   flow:{ engImage:'muse', engVideo:'muse', url:'', key:'', vidModel:'omni11', adminUser:'', adminPass:'' },
   gemini:{ engine:'gemini', key:'', model:'gemini-3.5-flash-lite', modelCustom:'', webKey:'', webUrl:'' } };
 const ASM_DEFAULTS={ trimSilence:true, subOn:false, subSize:'vua', subPos:'duoi', subStyle:'tiktok',
@@ -961,13 +961,14 @@ function renderProjects(){
       <button class="btn" onclick="document.getElementById('importFile').click()">Nhập JSON</button>
       <input type="file" id="importFile" accept="application/json" class="hiddenfile" onchange="App.importJSON(this)">
     </div></div>` +
+    bulkBarHTML() +
     (S.projects.length? '' : '<div class="card"><p class="muted">Chưa có dự án nào. Tạo hàng loạt ở tab Điều khiển (nút TẠO KỊCH BẢN), hoặc bấm “＋ Dự án mới” ở trên để làm 1 video lẻ.</p></div>') +
     S.projects.map(p=>{ const [cls,label]=projStatus(p); const thumb=p.refsProd[0]||p.segments.find(s=>s.kf.url)?.kf.url||'';
-      return `<div class="card proj" onclick="App.openProject('${p.id}')">
+      return `<div class="card proj" onclick="App.openProject('${p.id}')"><label style="display:flex;align-items:flex-start;padding-right:6px" onclick="event.stopPropagation()"><input type="checkbox" style="width:20px;height:20px" ${bulkSel[p.id]?'checked':''} onchange="App.bulkToggle('${p.id}',this.checked)"></label>
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}</div>
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div></div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span><div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div><button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div><button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -1855,7 +1856,7 @@ function vidStatusText(s){
   if(s.vid.status==='processing') return 'Đang gen video... '+(s.vid.progress||0)+'%';
   return s.kf.approved ? 'Sẵn sàng gen.' : '';
 }
-async function genKeyframe(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return;
+async function genKeyframe(segId, projId){ const p= projId? S.projects.find(x=>x.id===projId) : activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return;
   if(segUsesOwnImg(p,s)){ startImageTask(p,s); return; } /* V10.51: ảnh mặc thử riêng của bộ không bám ảnh chuẩn — gen thẳng, không qua cổng duyệt ảnh chuẩn */
   /* V10.15 (TD chốt): keyframe thường cũng bám ẢNH CHUẨN — chưa có thì tạo trước, chưa duyệt thì chặn gen. Dự án không nhân vật (charMode 'none') bỏ qua: không có người để khoá. */
   if((p.charMode||'review')!=='none'){
@@ -1864,7 +1865,7 @@ async function genKeyframe(segId){ const p=activeProject(); const s=p&&p.segment
   }
   startImageTask(p,s); }
 function approveKeyframe(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; s.kf.approved=true; save(); renderProductionZone(); toast('Đã duyệt keyframe'); }
-function genVideo(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s){ s.vid.retries=0; startVideoTask(p,s); } }
+function genVideo(segId, projId){ const p= projId? S.projects.find(x=>x.id===projId) : activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s){ s.vid.retries=0; startVideoTask(p,s); } }
 let producingAll=false;
 async function waitSegDone(seg, kind){
   const t0=Date.now();
@@ -2260,11 +2261,10 @@ function paintRunAll(msg){
   b.textContent= msg || '⏳ Đang chạy tự động — bấm để dừng';
 }
 function autoFailCount(p,s,kind){ const key=p.id+':'+s.id+':'+kind; autoTries[key]=(autoTries[key]||0)+1; return autoTries[key]; }
-function driveAutoRun(){
+function driveOneProject(p){
   /* V10.21 (TD chốt 24/11): Chạy hết dự án = TỰ ĐỘNG TOÀN TRÌNH, gen theo LÔ: tạo ảnh chuẩn → TỰ duyệt ảnh chuẩn → tạo ảnh loạt (bắn cả lô) → TỰ duyệt ảnh → tạo video loạt → ghép nối. Không còn dừng chờ duyệt tay. */
-  const p=activeProject(); if(!p) return;
-  if(!p.autoRun){ paintRunAll(); return; }
-  if(autoDriveBusy || asmBusy || producingAll) return;
+  if(!p||!p.autoRun) return;
+  if(p._drvBusy || producingAll) return;
   const segs=p.segments||[];
   const isErr=st=>st==='error'||st==='failed';
   if(p.anchorBusy || segs.some(s=> slotBusy97(s.board&&s.board.status)||slotBusy97(s.kf.status)||slotBusy97(s.vid.status))){ paintRunAll('⏳ Đang chạy tự động — bấm để dừng'); return; }
@@ -2272,9 +2272,9 @@ function driveAutoRun(){
   const isBoard=p.boardMode==='board'&&!anchorDirect;
   /* 1) Ảnh chuẩn + tự duyệt */
   if((p.charMode||'review')!=='none' && !p.anchorImg && !p._anchorTried){
-    p._anchorTried=true; save(); autoDriveBusy=true;
+    p._anchorTried=true; save(); p._drvBusy=true;
     /* V10.48: trước đây 1 lần lỗi là _anchorTried chốt cứng vĩnh viễn — chạy hết dự án đứng im không tạo được ảnh chuẩn. Nay: lỗi thì mở lại để thử tiếp, 3 lần vẫn lỗi thì dừng hẳn và nói rõ lý do. */
-    ensureAnchor(p).then(ok=>{ if(!ok && !p.anchorImg){ p._anchorFails=(p._anchorFails||0)+1; if(p._anchorFails>=3){ p.autoRun=false; toast('⛔ Không tạo được ảnh chuẩn sau 3 lần thử — t dừng chạy tự động. M kiểm tra ảnh nhân vật/ảnh SP và cầu gen ảnh rồi bấm Chạy hết dự án lại'); } else { p._anchorTried=false; } } else { p._anchorFails=0; } save(); }).finally(()=>{ autoDriveBusy=false; });
+    ensureAnchor(p).then(ok=>{ if(!ok && !p.anchorImg){ p._anchorFails=(p._anchorFails||0)+1; if(p._anchorFails>=3){ p.autoRun=false; toast('⛔ Không tạo được ảnh chuẩn sau 3 lần thử — t dừng chạy tự động. M kiểm tra ảnh nhân vật/ảnh SP và cầu gen ảnh rồi bấm Chạy hết dự án lại'); } else { p._anchorTried=false; } } else { p._anchorFails=0; } save(); }).finally(()=>{ p._drvBusy=false; });
     paintRunAll(); return;
   }
   if(p.anchorImg && !p.anchorApproved){ p.anchorApproved=true; save(); }
@@ -2282,18 +2282,18 @@ function driveAutoRun(){
   const imgDone=s=> isBoard? (s.board&&s.board.status==='done') : s.kf.status==='done';
   const imgErr =s=> isBoard? isErr(s.board&&s.board.status) : isErr(s.kf.status);
   const famJobs= hookFam(p)? famPendingImages(p) : null;
-  if(famJobs && famJobs.length){ famJobs.forEach(fn=>{ try{ fn(); }catch(e){} }); autoDriveBusy=false; paintRunAll(); return; }
-  if(famJobs && famImagesBusy(p)){ autoDriveBusy=false; paintRunAll(); return; }
+  if(famJobs && famJobs.length){ famJobs.forEach(fn=>{ try{ fn(); }catch(e){} }); p._drvBusy=false; paintRunAll(); return; }
+  if(famJobs && famImagesBusy(p)){ p._drvBusy=false; paintRunAll(); return; }
   const needImg= famJobs? [] : (perSegImg(p)? segs.filter(s=>segUsesOwnImg(p,s)&&!imgDone(s)) : anchorDirect? [] : segs.filter(s=>!imgDone(s))); /* V10.51: Transition/Phối có khâu ảnh mặc thử theo đoạn; V10.47: anchor-direct thuần thì không có khâu ảnh theo scene */
   if(needImg.length){
     const bad=needImg.find(s=>imgErr(s) && autoFailCount(p,s,isBoard?'board':'kf')>2);
     if(bad){ p.autoRun=false; save(); toast('⛔ Ảnh "'+bad.title+'" lỗi nhiều lần — t dừng chạy tự động, m xem lại scene này'); paintRunAll(); return; }
     needImg.forEach(s=>{ if(imgErr(s)) autoFailCount(p,s,isBoard?'board':'kf'); });
-    autoDriveBusy=true;
+    p._drvBusy=true;
     if(isBoard && !p.anchorImg){ try{ genBoardInternal(p, needImg[0]); }catch(e){} }
     else if(isBoard){ needImg.forEach(s=>{ try{ genBoardInternal(p,s); }catch(e){} }); }
-    else { needImg.forEach(s=>{ try{ window.App.genKeyframe(s.id); }catch(e){} }); }
-    setTimeout(()=>{ autoDriveBusy=false; }, 800);
+    else { needImg.forEach(s=>{ try{ window.App.genKeyframe(s.id, p.id); }catch(e){} }); }
+    setTimeout(()=>{ p._drvBusy=false; }, 800);
     paintRunAll(); return;
   }
   /* 3) Tự duyệt toàn bộ ảnh đã xong */
@@ -2307,17 +2307,80 @@ function driveAutoRun(){
   if(needVid.length){
     const errSeg=needVid.find(s=>isErr(s.vid.status));
     if(errSeg && autoFailCount(p,errSeg,'vid')>2){ p.autoRun=false; save(); toast('⛔ Video "'+errSeg.title+'" lỗi nhiều lần — t dừng chạy tự động, m kiểm tra rồi bấm chạy tiếp'); paintRunAll(); return; }
-    needVid.forEach(s=>{ if(isErr(s.vid.status)) autoFailCount(p,s,'vid'); try{ window.App.genVideo(s.id); }catch(e){} });
+    needVid.forEach(s=>{ if(isErr(s.vid.status)) autoFailCount(p,s,'vid'); try{ window.App.genVideo(s.id, p.id); }catch(e){} });
     paintRunAll(); return;
   }
   /* 5) Ghép nối */
   if(!(p.asmResult&&p.asmResult.status==='done')){
+    if(asmBusy) return;
     p.autoRun=false; save(); paintRunAll();
     toast('🚀 Đủ clip — đang ghép nối, xong là hoàn tất dự án');
-    window.App.assembleNow(); return;
+    window.App.assembleNow(p.id); return;
   }
-  p.autoRun=false; save(); toast('🎉 Dự án chạy xong hết rồi!'); paintRunAll();
+  p.autoRun=false; save(); toast('🎉 Dự án "'+p.name+'" chạy xong hết rồi!'); paintRunAll();
 }
+/* ===== V10.58: chạy hàng loạt nhiều dự án (tab Xưởng) — TD chốt 30/11, song song tối đa 3, có tuỳ chọn 1–3 ===== */
+let bulkSel={};
+let bulkRun={active:false, queue:[], running:[], done:[], failed:[], conc:2};
+let __bulkSig='';
+function projHasScript(p){ return !!(p&&p.segments&&p.segments.length&&p.segments.some(s=> String((s&&s.dialogue)||'').trim() || String((s&&s.promptVid)||'').trim())); }
+function bulkToggle(id, on){ if(on) bulkSel[id]=true; else delete bulkSel[id]; renderProjects(); }
+function bulkSelectScripted(){ S.projects.forEach(p=>{ if(projHasScript(p)) bulkSel[p.id]=true; }); renderProjects(); }
+function bulkClearSel(){ bulkSel={}; renderProjects(); }
+function setBulkConc(v){ S.settings.bulkConc=Math.max(1, Math.min(3, parseInt(v,10)||2)); save(); renderProjects(); }
+function bulkEst(){ const ids=Object.keys(bulkSel).filter(id=>S.projects.some(p=>p.id===id)); let vids=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); (p.segments||[]).forEach(s=>{ if(s.vid&&s.vid.status!=='done') vids++; }); }); return { n:ids.length, vids, lo:vids*8, hi:vids*24 }; }
+function bulkBarHTML(){
+  if(!S.projects.length) return '';
+  const e=bulkEst(); const conc=Math.max(1, Math.min(3, S.settings.bulkConc||2));
+  const runInfo=bulkRun.active? `<div style="margin-top:6px;color:#27b45e;font-weight:600">⚡ Đang chạy hàng loạt: ${bulkRun.running.length} đang chạy · ${bulkRun.queue.length} đang chờ · ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : ((bulkRun.done.length||bulkRun.failed.length)? `<div class="muted" style="margin-top:6px">Lượt hàng loạt gần nhất: ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : '');
+  return `<div class="card"><h3>⚡ Chạy hàng loạt nhiều dự án</h3>
+    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — app tự chạy toàn trình cho từng dự án (ảnh chuẩn → ảnh → video → ghép).</p>
+    <div class="btnrow" style="margin-top:8px">
+      <button class="btn small" onclick="App.bulkSelectScripted()">☑ Chọn tất cả đã có kịch bản</button>
+      <button class="btn small" onclick="App.bulkClearSel()">Bỏ chọn hết</button>
+      <span class="muted">Chạy song song: <select onchange="App.setBulkConc(this.value)">${[1,2,3].map(n=>`<option value="${n}" ${conc===n?'selected':''}>${n} dự án</option>`).join('')}</select></span>
+    </div>
+    <div class="muted" style="margin-top:6px">Đã chọn <b>${e.n}</b> dự án · còn <b>${e.vids}</b> video chưa gen · ước lượng ≈ <b>${e.lo}–${e.hi}</b> credits</div>
+    <div class="btnrow" style="margin-top:8px">
+      <button class="btn primary" onclick="App.bulkRunStart()" ${bulkRun.active||!e.n?'disabled':''}>⚡ Chạy hàng loạt (${e.n})</button>
+      ${bulkRun.active? '<button class="btn danger" onclick="App.bulkRunStop()">⏹ Dừng hàng loạt</button>' : ''}
+    </div>${runInfo}</div>`;
+}
+function bulkRunStart(){
+  if(bulkRun.active){ toast('Đang có lượt chạy hàng loạt — dừng lượt đó trước'); return; }
+  if(batchRunning||scriptRunning||producingAll){ toast('Đang có tác vụ khác chạy — chờ xong đã'); return; }
+  const ids=Object.keys(bulkSel).filter(id=>{ const p=S.projects.find(x=>x.id===id); return p&&projHasScript(p)&&!(p.asmResult&&p.asmResult.status==='done'); });
+  if(!ids.length){ toast('Chưa chọn dự án nào đủ điều kiện (đã có kịch bản, chưa ghép xong)'); return; }
+  const e=bulkEst(); const conc=Math.max(1, Math.min(3, S.settings.bulkConc||2));
+  if(!confirm('Chạy hàng loạt '+ids.length+' dự án, song song tối đa '+conc+' dự án cùng lúc?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → ghép.')) return;
+  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], conc};
+  toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án (song song tối đa '+conc+')');
+  bulkTick(); renderProjects();
+}
+function bulkRunStop(){ if(!bulkRun.active) return; bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) p.autoRun=false; }); bulkRun={active:false, queue:[], running:[], done:bulkRun.done, failed:bulkRun.failed, conc:bulkRun.conc}; save(); renderProjects(); toast('Đã dừng lượt chạy hàng loạt'); }
+function bulkStartProj(p){ Object.keys(autoTries).forEach(k=>{ if(k.indexOf(p.id+':')===0) delete autoTries[k]; }); p._anchorTried=false; p._anchorFails=0; p.autoRun=true; save(); }
+function bulkTick(){
+  if(!bulkRun.active) return;
+  bulkRun.running=bulkRun.running.filter(id=>{ const p=S.projects.find(x=>x.id===id); if(!p) return false;
+    if(p.asmResult&&p.asmResult.status==='done'){ bulkRun.done.push(id); return false; }
+    const busy=(p.segments||[]).some(s=> slotBusy97(s.kf&&s.kf.status)||slotBusy97(s.vid&&s.vid.status)) || p.anchorBusy || p._drvBusy || (p.asmResult&&p.asmResult.status==='processing'&&asmBusy);
+    if(!p.autoRun && !busy){ bulkRun.failed.push(id); return false; }
+    return true; });
+  while(bulkRun.running.length<bulkRun.conc && bulkRun.queue.length){ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(!p) continue; bulkStartProj(p); bulkRun.running.push(id); }
+  bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) driveOneProject(p); });
+  if(!bulkRun.queue.length && !bulkRun.running.length){ bulkRun.active=false; save(); renderProjects(); toast('⚡ Hàng loạt kết thúc: xong '+bulkRun.done.length+' dự án'+(bulkRun.failed.length? ' · dừng lỗi '+bulkRun.failed.length+' dự án (mở từng dự án xem chi tiết)' : ' — tất cả đều xong 🎉'), 8000); return; }
+  const sig=bulkRun.running.join(',')+'|'+bulkRun.queue.length+'|'+bulkRun.done.length+'|'+bulkRun.failed.length;
+  if(sig!==__bulkSig){ __bulkSig=sig; renderProjects(); }
+}
+function driveAutoRun(){
+  try{ bulkTick(); }catch(e){}
+  const p=activeProject(); if(!p) return;
+  if(!p.autoRun){ paintRunAll(); return; }
+  if(bulkRun.running.includes(p.id)) return;
+  driveOneProject(p);
+}
+Object.assign(window.App,{ bulkToggle, bulkSelectScripted, bulkClearSel, setBulkConc, bulkRunStart, bulkRunStop, bulkState:()=>bulkRun, projHasScript });
+
 function runAll(){
   const p=activeProject(); if(!p) return;
   p.autoRun=!p.autoRun; save();
@@ -2443,6 +2506,14 @@ const VOICES=[
 ];
 const REGIONS={ bac:'Miền Bắc (Hà Nội)', nam:'Miền Nam (Sài Gòn)', trung:'Miền Trung (Huế – Đà Nẵng)' };
 const TEMPLATES={ review:'Review sản phẩm', unbox:'Mở hộp / unbox', compare:'So sánh trước – sau', tips:'Mẹo & hướng dẫn dùng', story:'Kể chuyện trải nghiệm', that:'Nói thật / Review trung thực' };
+/* V10.58 (TD chốt 30/11): 1 sản phẩm chọn được 2–3 mẫu kịch bản cùng lúc — mỗi mẫu thành 1 dự án riêng */
+function tplSel(st){ st=st||S.settings; const t=(st.tplMulti||[]).filter(x=>TEMPLATES[x]); if(t.length&&t.includes(st.template)) return [...new Set(t)].slice(0,3); return [st.template]; }
+function toggleTpl(k){ const st=S.settings; let sel=tplSel(st);
+  if(sel.includes(k)){ if(sel.length<=1){ toast('Phải chọn ít nhất 1 mẫu kịch bản'); return; } sel=sel.filter(x=>x!==k); }
+  else { if(sel.length>=3){ toast('Tối đa 3 mẫu cho 1 sản phẩm — bỏ chọn 1 mẫu trước'); return; } sel.push(k); st.template=k; }
+  if(!sel.includes(st.template)) st.template=sel[sel.length-1];
+  st.tplMulti=sel; save(); renderControl(); }
+Object.assign(window.App,{ toggleTpl });
 const STYLES={ 'chan-thuc':'Chân thực đời thường, ánh sáng tự nhiên như quay bằng điện thoại xịn',
   'dien-anh':'Điện ảnh, tương phản đẹp, màu phim', 'studio':'Sáng sạch kiểu studio, nền gọn, sáng đều',
   'am-cung':'Ấm cúng tại nhà, tông ấm, gần gũi' };
@@ -2521,7 +2592,7 @@ function renderFormats(){ const z=$('#fmtList'); if(!z) return;
 function openFormats(){ renderFormats(); $('#fmtDrawer').classList.remove('hidden'); }
 function closeFormats(){ $('#fmtDrawer').classList.add('hidden'); }
 function setFormat(id){ const F=FORMATS[id]; if(!F) return;
-  Object.assign(S.settings, F.patch); S.settings.format=id; curFmt();
+  Object.assign(S.settings, F.patch); S.settings.format=id; S.settings.tplMulti=null; curFmt();
   save(); closeFormats(); renderControl(); toast('Đã chuyển dạng: '+F.name); }
 
 /* ---------------- Phân tích sản phẩm từ ảnh ---------------- */
@@ -2762,11 +2833,12 @@ function renderOptions(){
     <div class="sechead"><span class="secnum">${st.format==='review'?3:4}</span><span class="sectitle">Kịch bản & giọng</span>
       <span class="secchip">${st.format==='fashion'? (fm.fashMode==='talk'?'Có thoại':'Không thoại') : (st.dialogue?'Có thoại':'Không thoại')}</span></div>
     ${st.format!=='fashion'?`
-    <label class="fl">Mẫu kịch bản</label>
+    <label class="fl">Mẫu kịch bản — chọn tối đa 3 (mỗi mẫu = 1 dự án riêng)</label>
     <div class="choicegrid">
-      ${Object.entries(TEMPLATES).map(([k,v])=>`<button class="choice row ${st.template===k?'sel':''}" onclick="App.setOpt('template','${k}')">
-        <span class="cic">${tplIcons[k]||'🎬'}</span><span class="ct">${esc(v)}</span></button>`).join('')}
+      ${Object.entries(TEMPLATES).map(([k,v])=>{ const __sq=tplSel(st); const __i=__sq.indexOf(k); return `<button class="choice row ${__i>=0?'sel':''}" onclick="App.toggleTpl('${k}')">
+        <span class="cic">${tplIcons[k]||'🎬'}</span><span class="ct">${esc(v)}</span>${__i>=0?`<span style="color:#27b45e;font-weight:700">${__i+1}</span>`:''}</button>`; }).join('')}
     </div>
+    <div class="muted" style="margin-top:4px">Đã chọn ${tplSel(st).length}/3 mẫu — bấm TẠO KỊCH BẢN là mỗi mẫu thành 1 dự án riêng.</div>
     <label class="fl">Thoại</label>
     <div class="segbtn">
       <button class="${st.dialogue?'active':''}" onclick="App.setOptBool('dialogue',true)">Có thoại</button>
@@ -3077,6 +3149,7 @@ async function genScriptV2(prod, st){
     (isRev?'Sản phẩm: ':'Chủ đề video: ')+prod.name+(prod.category? ' — Loại: '+prod.category : ''),
     prod.desc? 'ĐIỂM BÁN — NGUỒN SỰ THẬT DUY NHẤT (mọi nội dung chỉ lấy từ đây, cấm bịa thêm tính năng, công nghệ, chất liệu, con số): '+prod.desc : '',
     'Mẫu: '+TEMPLATES[st.template]+'. Số cảnh: '+st.scenes+', mỗi cảnh đúng '+dur+' giây, khung '+(st.ratio||'9:16')+'. Giọng thoại: '+vc.gender+', '+vc.region+', cảm xúc '+(vc.emotion||'tự nhiên, giàu năng lượng')+'.',
+    st.siblingTpls&&st.siblingTpls.length>1? ('LƯU Ý: sản phẩm này đang được làm '+st.siblingTpls.length+' kịch bản song song theo các mẫu: '+st.siblingTpls.join(', ')+'. Kịch bản NÀY theo mẫu "'+(st.siblingSelf||TEMPLATES[st.template])+'" — hook mở đầu, góc tiếp cận và cách triển khai phải KHÁC HẲN các mẫu còn lại, tuyệt đối không lặp câu hook hay góc nhìn của chúng.') : '',
     fmtPromptText(st)? ('Ý đồ dạng video: '+fmtPromptText(st)) : '',
     'LUẬT:',
     st.dialogue===false ? '1. Video KHÔNG lời thoại: dialogue của mọi cảnh để "".' :
@@ -3102,7 +3175,7 @@ async function genScriptV2(prod, st){
   /* V10.44: đếm prompt theo ĐÚNG chế độ — board bắt buộc sb_prompt+vid_prompt, kf bắt buộc kf_prompt+vid_prompt; thiếu thì gọi lệnh B thêm 1 vòng, chỉ điền vào ô còn trống. */
   const boardMode=(st.boardMode||'board')!=='kf';
   const mergePr=(pr)=>{ if(pr && Array.isArray(pr.prompts)){ pr.prompts.forEach((pp,i)=>{ if(scenes[i] && pp){ if(pp.sb_prompt && !scenes[i].sb_prompt) scenes[i].sb_prompt=String(pp.sb_prompt); if(pp.kf_prompt && !scenes[i].kf_prompt) scenes[i].kf_prompt=String(pp.kf_prompt); if(pp.vid_prompt && !scenes[i].vid_prompt) scenes[i].vid_prompt=String(pp.vid_prompt); } }); } };
-  const strictFilled=()=> scenes.filter(sc=> { const base= boardMode? !!(sc.sb_prompt&&sc.vid_prompt) : !!(sc.kf_prompt&&sc.vid_prompt); return base && /PHYSICAL CONSISTENCY/.test(sc.vid_prompt||'') && /PRODUCT PARTS/.test(sc.vid_prompt||''); }).length; /* V10.57: vid_prompt thiếu khối vật lý/bộ phận = chưa đạt, đi đường viết lại */
+  const strictFilled=()=> scenes.filter(sc=> { const base= boardMode? !!(sc.sb_prompt&&sc.vid_prompt) : !!(sc.kf_prompt&&sc.vid_prompt); return base && /PHYSICAL CONSISTENCY/.test(sc.vid_prompt||'') && /PRODUCT PARTS/.test(sc.vid_prompt||''); }).length; /* V10.58: vid_prompt thiếu khối vật lý/bộ phận = chưa đạt, đi đường viết lại */
   let pr = await genPromptsV2(prod, st, a.profile, scenes);
   if(!pr) pr = await genPromptsV2(prod, st, a.profile, scenes);
   mergePr(pr);
@@ -3563,7 +3636,7 @@ function createAutoProject(prod, st, version){
     tips:'Giọng điệu: hướng dẫn rõ ràng, từng bước dễ làm theo.',
     story:'Giọng điệu: kể chuyện gần gũi, có cảm xúc, kết ấm áp.',
     that:'Giọng điệu: thẳng thắn như nói thật với bạn bè — nêu điểm chưa ưng trước, điểm tốt sau, kết luận rõ ràng có đáng mua hay không; tuyệt đối không quảng cáo lộ liễu.' }[st.template]||'';
-  const p={ id:uid(), name:prod.name+(st.versions>1? ' — bản '+version : ''), brand:'', product:prod.name,
+  const p={ id:uid(), name:prod.name+(st.tplName? ' — '+st.tplName : (st.versions>1? ' — bản '+version : '')), brand:'', product:prod.name,
     points:prod.desc||'', hook:'', ratio:st.ratio,
     identity, refsChar, refsProd:[...prod.images],
     voiceDir: voiceDirText(st), fmtText: fmtPromptText(st), charMode: st.charMode, bgText: S.settings.bgImage? '' : bgAutoText(prod.name, prod.desc, st), styleText:(STYLES[st.style]||'')+'. '+tone,
@@ -3769,11 +3842,16 @@ async function createScripts(){
   let made=0; let firstId=null; let fallbackUsed=false;
   try{
     if(useProds){
-      for(const prod of prods) for(let v=1; v<=st.versions; v++){
-        const proj=createAutoProject(prod, st, v);
-        if(!firstId) firstId=proj.id;
-        try{ if(!(await scriptIntoProject(proj, prod, st))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
-        made++;
+      const tpls58=tplSel(st); const multiT=tpls58.length>1;
+      for(const prod of prods){
+        const jobsP = multiT? tpls58.map(t=>({tpl:t, ver:1})) : tpls58.flatMap(t=>{ const a=[]; for(let v=1; v<=st.versions; v++) a.push({tpl:t, ver:v}); return a; });
+        for(const jf of jobsP){
+          const stP=Object.assign({}, st, { template:jf.tpl, versions: multiT? tpls58.length : st.versions, tplName: multiT? TEMPLATES[jf.tpl] : '', siblingTpls: jobsP.length>1? tpls58.map(t=>TEMPLATES[t]) : null, siblingSelf: TEMPLATES[jf.tpl] });
+          const proj=createAutoProject(prod, stP, jf.ver);
+          if(!firstId) firstId=proj.id;
+          try{ if(!(await scriptIntoProject(proj, prod, stP))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
+          made++; save(); renderProjects();
+        }
       }
     } else {
       const subj=ideaSubject(st);
@@ -4015,8 +4093,8 @@ function buildFamOverlays(p){ const ovs=[]; const sc=(p.script2&&p.script2.scene
   return ovs; }
 
 
-async function assembleNow(){
-  const p=activeProject(); if(!p||asmBusy) return;
+async function assembleNow(projId){
+  const p= projId? S.projects.find(x=>x.id===projId) : activeProject(); if(!p||asmBusy) return;
   const done=p.segments.filter(s=>s.vid&&s.vid.status==='done'&&s.vid.url);
   if(!done.length){ toast('Chưa có đoạn video nào hoàn thành để ghép'); return; }
   const fname=u=>{ const m=String(u||'').split('/v1/media/'); if(m.length<2) return ''; try{ return decodeURIComponent(m[1].split(/[?#]/)[0]); }catch(e){ return ''; } };
