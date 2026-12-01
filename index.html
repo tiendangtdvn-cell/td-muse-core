@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.64</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.65</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -424,8 +424,13 @@
         <label class="fl">Model ID tự nhập (để trống thì dùng model chọn ở trên)</label>
         <input type="text" id="gemModelCustom" placeholder="Để trống thì dùng model chọn ở trên">
         </details>
-        <label class="fl">API key Gemini</label>
-        <input type="password" id="gemKey" placeholder="Key lấy miễn phí tại aistudio.google.com/apikey">
+        <label class="fl">Bể key Gemini API — xoay vòng theo từng lệnh; key dính 429/quota tự nghỉ 30 phút rồi tự hồi</label>
+        <div id="gemPoolList"></div>
+        <div class="btnrow" style="margin-top:6px">
+          <input type="password" id="gemPoolNew" placeholder="Dán thêm key Gemini API vào đây" style="flex:1">
+          <button class="btn" onclick="App.gemPoolAdd()">＋ Thêm key</button>
+          <button class="btn" onclick="App.gemPoolResetBench()">↺ Cho key hoạt động lại</button>
+        </div>
         <div id="gemWebCfg" style="display:none">
           <label class="fl">API key cầu Gemini Web</label>
           <input type="password" id="gemWebKey" placeholder="Key của cầu (xem trong panel quản trị cầu)">
@@ -641,7 +646,7 @@ async function testFlowConn(){
 const GEM_API_MODEL='gemini-3.5-flash-lite';
 function gemCfg(){ const g=(typeof S!=='undefined' && S.settings && S.settings.gemini)||{};
   const sel = GEM_API_MODEL;
-  return { engine:g.engine||'gemini', key:(g.key||'').trim(),
+  return { engine:g.engine||'gemini', key:(((Array.isArray(g.keys)? g.keys.filter(Boolean) : [])[0]) || (g.key||'').trim()),
     model:(g.modelCustom||'').trim() || sel,
     modelSel:sel, modelCustom:(g.modelCustom||''),
     webKey:(g.webKey||'').trim(), webUrl:((g.webUrl||'').trim()||DEFAULT_GEMWEB_URL).replace(/\/+$/,'') }; }
@@ -666,7 +671,7 @@ async function downscaleDataURI(u, maxDim){
   }catch(e){ out=u; }
   __dsCache.set(u,out); return out;
 }
-async function geminiChat(messages, jsonMode, modelOverride){
+async function geminiChat(messages, jsonMode, modelOverride, keyOverride){
   const g=gemCfg(); const model=modelOverride||g.model;
   const sysTexts=[], parts=[];
   for(const m of (messages||[])){
@@ -689,7 +694,7 @@ async function geminiChat(messages, jsonMode, modelOverride){
   const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 90000);
   let res;
   try{ res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',
-    { method:'POST', signal:ctl.signal, headers:{ 'Content-Type':'application/json', 'x-goog-api-key':g.key }, body:JSON.stringify(body) });
+    { method:'POST', signal:ctl.signal, headers:{ 'Content-Type':'application/json', 'x-goog-api-key':(keyOverride||g.key) }, body:JSON.stringify(body) });
   }catch(e){ clearTimeout(to); const er=new Error(e && e.name==='AbortError' ? 'Gemini quá chậm — quá 90 giây chưa trả kết quả' : 'Không gọi được Gemini: '+(e.message||e)); er.gemKind='network'; throw er; }
   clearTimeout(to);
   const text=await res.text(); let data=null; try{ data=text?JSON.parse(text):null; }catch(e){}
@@ -804,32 +809,82 @@ async function gemWebRun(messages){
     if(Date.now()>deadline) throw __transportErr('Đạo diễn chạy quá 20 phút chưa xong — việc vẫn nằm trên cầu; bấm lại đúng thao tác vừa rồi để nhận kết quả, không tốn lượt Gemini mới');
   }
 }
+
+/* ===== V10.65 (TD chốt 01/12): BỂ KEY GEMINI API — xoay vòng như bể Flow =====
+   - Mỗi lệnh đạo diễn qua làn API lấy key KẾ TIẾP theo vòng tròn xác định (con trỏ poolIdx lưu trong state).
+   - Key dính 429/quota hoặc lỗi xác thực chết key -> cho NGHỈ 30 PHÚT (bench tới hạn thì tự hồi khi được chọn lại),
+     và lệnh nhảy ngay sang key kế tiếp trong cùng lệnh. Có nút "Cho key hoạt động lại" để hồi thủ công.
+   - Hết key khả dụng -> báo lỗi rõ ràng, không im lặng. Model giữ cố định Lite (chốt 26/11) — chỉ xoay KEY. */
+function gemPool(){ const gm=S.settings.gemini||(S.settings.gemini={});
+  if(!Array.isArray(gm.keys)) gm.keys=[];
+  if(gm.key && !gm.keys.includes(gm.key)) gm.keys.unshift(gm.key);
+  if(gm.key) gm.key='';
+  if(!gm.bench || typeof gm.bench!=='object') gm.bench={};
+  if(typeof gm.poolIdx!=='number' || gm.poolIdx<0) gm.poolIdx=0;
+  return gm; }
+function gemKeyUsable(k){ const gm=S.settings.gemini||{}; const until=(gm.bench||{})[k]||0; return !(until && until>Date.now()); }
+function gemBenchKey(k){ const gm=gemPool(); gm.bench[k]=Date.now()+30*60000; save(); }
+function gemIsBenchErr(e){ const st=e&&e.gemStatus; const m=String((e&&e.message)||e);
+  return st===429||st===401||st===403||/quota|RESOURCE_EXHAUSTED|rate limit|API_KEY_INVALID|invalid api key|api key not valid/i.test(m); }
+async function gemApiRun(messages, jsonMode){
+  const gm=gemPool(); const keys=(gm.keys||[]).filter(Boolean);
+  if(!keys.length) throw new Error('Chưa có key Gemini API nào trong bể — dán key ở tab Cài đặt, mục Đạo diễn');
+  const n=keys.length; const start=((gm.poolIdx||0)%n+n)%n; let lastErr=null; let tried=0;
+  for(let step=0; step<n; step++){
+    const idx=(start+step)%n; const k=keys[idx];
+    if(!gemKeyUsable(k)) continue;
+    tried++;
+    let err=null;
+    for(let att=0; att<3; att++){
+      try{ const t=await geminiChat(messages, jsonMode, null, k);
+        gm.poolIdx=(idx+1)%n; save(); window.__lastGemModel=gemCfg().model+' (bể key API #'+(idx+1)+')';
+        return { choices:[{ message:{ content:t } }] }; }
+      catch(e){ err=e; const msg=String((e&&e.message)||e);
+        if(gemIsBenchErr(e)){ gemBenchKey(k); break; }
+        if(/high demand|overloaded|unavailable|503/i.test(msg) && att<2){ await gemSleep(att===0?6000:15000); continue; }
+        break; }
+    }
+    lastErr=err;
+  }
+  if(!tried) throw new Error('Cả bể key Gemini đang nghỉ — key dính 429/quota được cho nghỉ 30 phút rồi tự hồi, hoặc bấm "Cho key hoạt động lại" ở Cài đặt');
+  throw lastErr || new Error('Cả bể key Gemini đều lỗi');
+}
+function gemMaskKey(k){ k=String(k||''); return k.length>10? (k.slice(0,4)+'…'+k.slice(-4)) : '••••••••'; }
+function renderGemPool(){ const box=document.getElementById('gemPoolList'); if(!box) return; const gm=gemPool();
+  if(!gm.keys.length){ box.innerHTML='<p class="muted" style="margin:4px 0">Bể đang trống — dán key đầu tiên vào ô dưới. Lấy key miễn phí tại aistudio.google.com/apikey (mỗi key một project để quota cộng dồn).</p>'; return; }
+  box.innerHTML=gm.keys.map((k,i)=>{ const until=(gm.bench||{})[k]||0; const resting=until && until>Date.now();
+    const st=resting? ('⏸ đang nghỉ — còn ~'+Math.max(1, Math.ceil((until-Date.now())/60000))+' phút') : '🟢 sẵn sàng';
+    return '<div class="poolrow" style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #2a2f3a"><span style="flex:1">Key #'+(i+1)+' · '+gemMaskKey(k)+' · '+st+'</span><button class="btn small danger" onclick="App.gemPoolDel('+i+')">×</button></div>'; }).join(''); }
+function gemPoolAdd(){ const inp=document.getElementById('gemPoolNew'); const v=((inp&&inp.value)||'').trim();
+  if(!v){ toast('Dán key vào ô trước đã'); return; }
+  const gm=gemPool(); if(gm.keys.includes(v)){ toast('Key này đã có trong bể rồi'); return; }
+  gm.keys.push(v); if(inp) inp.value=''; save(); renderGemPool(); toast('Đã thêm key vào bể — tổng '+gm.keys.length+' key'); }
+function gemPoolDel(i){ const gm=gemPool(); const k=gm.keys[i]; gm.keys.splice(i,1);
+  if(k && gm.bench) delete gm.bench[k]; if(gm.poolIdx>=gm.keys.length) gm.poolIdx=0;
+  save(); renderGemPool(); toast('Đã xoá key khỏi bể — còn '+gm.keys.length+' key'); }
+function gemPoolResetBench(){ const gm=gemPool(); gm.bench={}; save(); renderGemPool(); toast('Đã cho mọi key trong bể hoạt động lại'); }
+window.App = window.App || {}; Object.assign(window.App,{ gemPoolAdd, gemPoolDel, gemPoolResetBench });
 async function aiChat(messages, opts){
   opts=opts||{}; const g=gemCfg();
   if(g.engine==='gemini-web'){
-    return gemWebRun(messages);
-  }
-  if(g.engine==='gemini' && g.key){
-    let err=null;
-    const waits=[6000,15000,30000,50000,80000];
-    for(let att=0; att<6; att++){
-      try{ const t=await geminiChat(messages, !!opts.json); window.__lastGemModel=g.model; return { choices:[{ message:{ content:t } }] }; }
-      catch(e){ err=e; const msg=String((e&&e.message)||e);
-        if(att<5 && /high demand|overloaded|unavailable|503/i.test(msg)){ await new Promise(r=>setTimeout(r,waits[att])); continue; }
-        break; }
+    try{ return await gemWebRun(messages); }
+    catch(webErr){
+      /* V10.65: đường Web lỗi -> tự rơi xuống BỂ KEY API để hoàn thành lệnh (nếu bể có key khả dụng) */
+      const gm=gemPool();
+      if((gm.keys||[]).some(k=>k && gemKeyUsable(k))){ toast('Đạo diễn Web lỗi — app tự chuyển xuống bể key Gemini API để hoàn thành lệnh này', 6000); return gemApiRun(messages, !!opts.json); }
+      throw webErr;
     }
-    if(err){ const msg=String(err.message||err); const overload=/high demand|overloaded|unavailable|503/i.test(msg);
-      const now=Date.now(); if(now-lastGemToastAt>60000){ lastGemToastAt=now;
-        toast(overload ? 'Gemini đang quá tải — app đã tự thử lại 6 lần trong ~3 phút vẫn bận. Chờ vài phút bấm lại nhé (làn API cố định 3.5 Flash Lite)'
-                       : 'Gemini lỗi: '+msg.slice(0,110)+' — app KHÔNG tự chuyển Muse', 7000); }
-      throw err; }
+  }
+  if(g.engine==='gemini'){
+    const gm=gemPool();
+    if((gm.keys||[]).filter(Boolean).length) return gemApiRun(messages, !!opts.json);
   }
   return api('/v1/chat/completions',{ method:'POST', body:JSON.stringify({ model:'muse-spark', stream:false, messages }) });
 }
 function renderGemCfg(){
   const g=gemCfg();
   const set=__cfgSet;
-  set('gemEngine', g.engine); set('gemKey', g.key); set('gemModel', g.modelSel); set('gemModelCustom', g.modelCustom);
+  set('gemEngine', g.engine); set('gemModel', g.modelSel); set('gemModelCustom', g.modelCustom); renderGemPool();
   set('gemWebKey', g.webKey); set('gemWebUrl', (S.settings.gemini&&S.settings.gemini.webUrl)||'');
   updGemWebVis();
 }
@@ -2539,7 +2594,6 @@ function saveFlowCfgAuto(){ if(!S.settings.flow) S.settings.flow={};
   save(); renderCfgStrip(); flashSaved(); }
 function saveGemCfgAuto(){ if(!S.settings.gemini) S.settings.gemini={};
   S.settings.gemini.engine=$('#gemEngine').value;
-  if(__cfgPop.has('gemKey')) S.settings.gemini.key=$('#gemKey').value.trim();
   S.settings.gemini.model=$('#gemModel').value;
   if(__cfgPop.has('gemModelCustom')) S.settings.gemini.modelCustom=$('#gemModelCustom').value.trim();
   const wk=$('#gemWebKey'); if(wk&&__cfgPop.has('gemWebKey')) S.settings.gemini.webKey=wk.value.trim();
@@ -2554,7 +2608,6 @@ $('#flowKey').addEventListener('input', ()=>_svDeb(saveFlowCfgAuto));
 ['#flowUrl','#flowAdminUser','#flowAdminPass'].forEach(sel=>{ const el=$(sel); if(el) el.addEventListener('input', ()=>_svDeb(saveFlowCfgAuto)); });
 const __fpbBtn=$('#flowPoolBtn'); if(__fpbBtn) __fpbBtn.addEventListener('click', flowPoolLoad);
 const __fpbBox=$('#flowPoolBox'); if(__fpbBox) __fpbBox.addEventListener('click', e=>{ const b=e.target.closest('button[data-lane]'); if(!b) return; b.disabled=true; flowPoolToggle(b.getAttribute('data-lane'), b.getAttribute('data-act')); });
-$('#gemKey').addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 $('#gemModelCustom').addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 const gwkEl=$('#gemWebKey'); if(gwkEl) gwkEl.addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 const gwuEl=$('#gemWebUrl'); if(gwuEl) gwuEl.addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
