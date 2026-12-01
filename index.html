@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.70</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.71</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3656,7 +3656,7 @@ function fashionMixBad(scenes, neoShort, styleMap){
       if(!e || String(e.reason||'').trim().length<10) probs.push(lb+' thiếu LÝ DO PHỐI 1 dòng');
       const vb=String((e&&e.vibe)||'').trim().toLowerCase(); if(!vb) probs.push(lb+' thiếu vibe (phong cách/dịp)'); else if(vibes.has(vb)) probs.push(lb+' trùng vibe với look khác'); else vibes.add(vb); });
     const e5=styleMap[4]; if(!e5 || !String(e5.surprise||'').trim()) probs.push('look 5 thiếu lý do BẤT NGỜ (trường surprise)');
-    const accN=styleMap.filter(e=> /túi|kính|mũ|nón|khuyên|vòng|đồng hồ|thắt lưng|khăn|kẹp|cài|clutch|bag|sunglasses|earring|necklace|bracelet|watch|belt|scarf|hat/i.test(String((e&&e.items)||''))).length;
+    const accN=styleMap.filter(e=> /túi|kính|mũ|nón|khuyên|vòng|đồng hồ|thắt lưng|khăn|kẹp|cài|băng đô|nơ|beret|clutch|bag|sunglasses|earring|necklace|bracelet|watch|belt|scarf|hat/i.test(String((e&&e.items)||''))).length;
     if(accN<3) probs.push('mới '+accN+'/5 look có PHỤ KIỆN thật trong items — luật: ít nhất 3/5 look phải có phụ kiện (túi/kính/mũ/trang sức...)'); }
   return probs.join('; ');
 }
@@ -3719,8 +3719,8 @@ function fashionBlocksOk(kf, vid, mode){
     const parts=String(kf||'').split(/\nLOOK \d+:\s*/).slice(1);
     let accParts=0;
     for(const part of parts){ if(!/shoes|heels|boots|sandals|sneakers|flats|footwear/i.test(part)) return false;
-      if(!/bag|glasses|sunglasses|hat|earrings|necklace|jewelry|watch|belt|no accessories/i.test(part)) return false;
-      if(/tote|bag|clutch|purse|glasses|sunglasses|earrings|necklace|jewelry|bracelet|watch|belt|scarf|hair ?clip|hairpin|headband|baseball cap|\bhat\b/i.test(part)) accParts++;
+      if(!/bag|glasses|sunglasses|hat|beret|beanie|earrings|necklace|choker|pendant|jewelry|bracelet|watch|belt|scarf|headband|hair ?clip|hairpin|no accessories/i.test(part)) return false;
+      if(/tote|bag|clutch|purse|glasses|sunglasses|eyewear|earrings|necklace|choker|pendant|jewelry|bracelet|bangle|watch|belt|scarf|bandana|brooch|anklet|gloves|hair ?clip|hairpin|scrunchie|headband|baseball cap|beret|beanie|\bhat\b|\bcap\b/i.test(part)) accParts++;
       if(!/makeup/i.test(part)) return false;
       if(!/hair|bun|ponytail|braid|waves/i.test(part)) return false;
       if(!/expression|smile|smiling|gaze|confident|playful|cheerful|serious/i.test(part)) return false; }
