@@ -1576,7 +1576,7 @@ function sweepFlowStuck(){
 setInterval(()=>{ try{ sweepFlowStuck(); }catch(e){} }, 30000);
 window.addEventListener('online', ()=>{ try{ sweepFlowStuck(); }catch(e){} });
 let __wsTick=0; // V10.48: đồng hồ xưởng — tick 1s, đồng bộ lại mốc cầu mỗi 30s
-setInterval(()=>{ try{ __wsTick++; const el=document.getElementById('wsClock'); if(el) el.textContent=wsClockText(); if(__wsTick%30===0) syncWsClock(); try{ refreshStageDom(); }catch(e){} try{ paintBulkNext(); }catch(e){} }catch(e){} }, 1000);
+setInterval(()=>{ try{ __wsTick++; const el=document.getElementById('wsClock'); if(el) el.textContent=wsClockText(); if(__wsTick%30===0) syncWsClock(); try{ refreshStageDom(); }catch(e){} }catch(e){} }, 1000);
 function pollTask(kind,projId,segId){
   const key=kind+':'+segId; if(pollers[key]) return; pollers[key]=true;
   const tick=async()=>{
@@ -2301,8 +2301,6 @@ function stageText(slot){ if(!slot||!slot.stage) return ''; const t=slot.stageAt
   return 'Khâu: '+(STAGE_LABELS[slot.stage]||slot.stage)+' · '+el+'s'+(t? ' · từ '+t : ''); }
 function stageLineHTML(slot, kind, segId){ if(!slot||!slot.stage) return ''; return '<div class="statusline" id="stage-'+kind+'-'+segId+'" style="color:'+(slot.stage==='failed'? '#ff8a8a' : '#9fd6a8')+'">'+esc(stageText(slot))+'</div>'; }
 
-/* V10.64: đếm ngược tới lần khởi động dự án tiếp theo trong lượt hàng loạt (tick 1s của wsClock gọi) */
-function paintBulkNext(){ const el=document.getElementById('bulkNextIn'); if(!el) return; if(bulkRun.active && bulkRun.queue.length && bulkRun.started>0){ const left=Math.max(0, Math.ceil((150000-(Date.now()-(bulkRun.lastStartAt||0)))/1000)); el.textContent= left>0? ('· dự án tiếp theo bắt đầu sau ~'+left+'s') : '· đang mở dự án tiếp theo…'; } else el.textContent=''; }
 function refreshStageDom(){ const p=activeProject(); if(!p) return; (p.segments||[]).forEach(sg=>{ [['kf',sg.kf],['vid',sg.vid],['board',sg.board]].forEach(([k,sl])=>{ if(!sl) return; const el=document.getElementById('stage-'+k+'-'+sg.id); if(el){ el.textContent=stageText(sl); el.style.color= sl.stage==='failed'? '#ff8a8a' : '#9fd6a8'; } }); }); }
 function autoQueueActive(){ return !!((typeof bulkRun!=='undefined' && bulkRun.active) || (S.projects||[]).some(p=>p.autoRun) || batchRunning || producingAll); }
 function lockGuard(){ if(!autoQueueActive()) return false; toast('🔒 Đang khoá thao tác gen tay vì hàng đợi tự động đang chạy — dừng hàng đợi (nút ⏹ ở banner vàng) để mở khoá', 5000); return true; }
@@ -2320,6 +2318,16 @@ function paintRunAll(msg){
   b.textContent= msg || '⏳ Đang chạy tự động — bấm để dừng';
 }
 function autoFailCount(p,s,kind){ const key=p.id+':'+s.id+':'+kind; autoTries[key]=(autoTries[key]||0)+1; return autoTries[key]; }
+
+/* V10.64 (TD đính chính 01/12 14:32): CỔNG SO LE 150s — CHỈ khâu GEN VIDEO của lượt chạy loạt.
+   Ảnh chuẩn + keyframe của các dự án chạy đồng loạt như hiện tại (nhẹ). Khi một dự án bước vào khâu video,
+   dự án kế tiếp phải đợi >=150s kể từ lúc dự án trước bước vào khâu video. Ngoài lượt loạt: không áp cổng. */
+function vidPhaseGate(p){
+  if(!bulkRun.active || !bulkRun.running.includes(p.id)) return true;
+  if(p._vidPhaseAt) return true;
+  if(__lastVidPhaseAt && Date.now()-__lastVidPhaseAt<150000) return false;
+  p._vidPhaseAt=Date.now(); __lastVidPhaseAt=p._vidPhaseAt; save(); return true;
+}
 function driveOneProject(p){ if(p && p._healBusy) return; /* V10.64: đang tự chữa lỗi lọc thì driver đứng ngoài */
   /* V10.21 (TD chốt 24/11): Chạy hết dự án = TỰ ĐỘNG TOÀN TRÌNH, gen theo LÔ: tạo ảnh chuẩn → TỰ duyệt ảnh chuẩn → tạo ảnh loạt (bắn cả lô) → TỰ duyệt ảnh → tạo video loạt → ghép nối. Không còn dừng chờ duyệt tay. */
   if(!p||!p.autoRun) return;
@@ -2364,6 +2372,7 @@ function driveOneProject(p){ if(p && p._healBusy) return; /* V10.64: đang tự 
   /* 4) Video loạt */
   const needVid=segs.filter(s=>s.vid.status!=='done');
   if(needVid.length){
+    if(!vidPhaseGate(p)){ paintRunAll('⏳ Chờ tới lượt gen video — so le 150s giữa các dự án (ảnh vẫn chạy đồng loạt)…'); return; }
     const errSeg=needVid.find(s=>isErr(s.vid.status));
     if(errSeg && autoFailCount(p,errSeg,'vid')>2){ p.autoRun=false; save(); toast('⛔ Video "'+errSeg.title+'" lỗi nhiều lần — t dừng chạy tự động, m kiểm tra rồi bấm chạy tiếp'); paintRunAll(); return; }
     needVid.forEach(s=>{ if(isErr(s.vid.status)) autoFailCount(p,s,'vid'); try{ window.App.genVideo(s.id, p.id); }catch(e){} });
@@ -2380,7 +2389,8 @@ function driveOneProject(p){ if(p && p._healBusy) return; /* V10.64: đang tự 
 }
 /* ===== V10.58: chạy hàng loạt nhiều dự án (tab Xưởng) — TD chốt 30/11, song song tối đa 3, có tuỳ chọn 1–3 ===== */
 let bulkSel={};
-let bulkRun={active:false, queue:[], running:[], done:[], failed:[], conc:2, lastStartAt:0, started:0}; /* V10.64: lastStartAt/started phục vụ SO LE 150s */
+let bulkRun={active:false, queue:[], running:[], done:[], failed:[], conc:2};
+let __lastVidPhaseAt=0; /* V10.64 (đính chính): mốc dự án gần nhất bước vào khâu GEN VIDEO trong lượt loạt */
 let __bulkSig='';
 function projHasScript(p){ return !!(p&&p.segments&&p.segments.length&&p.segments.some(s=> String((s&&s.dialogue)||'').trim() || String((s&&s.promptVid)||'').trim())); }
 function bulkToggle(id, on){ if(on) bulkSel[id]=true; else delete bulkSel[id]; renderProjects(); }
@@ -2391,9 +2401,9 @@ function bulkEst(){ const ids=Object.keys(bulkSel).filter(id=>S.projects.some(p=
 function bulkBarHTML(){
   if(!S.projects.length) return '';
   const e=bulkEst(); const conc=Math.max(1, Math.min(3, S.settings.bulkConc||2));
-  const runInfo=bulkRun.active? `<div style="margin-top:6px;color:#27b45e;font-weight:600">⚡ Đang chạy hàng loạt: ${bulkRun.running.length} đang chạy · ${bulkRun.queue.length} đang chờ · ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi <span id="bulkNextIn"></span></div>` : ((bulkRun.done.length||bulkRun.failed.length)? `<div class="muted" style="margin-top:6px">Lượt hàng loạt gần nhất: ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : '');
+  const runInfo=bulkRun.active? `<div style="margin-top:6px;color:#27b45e;font-weight:600">⚡ Đang chạy hàng loạt: ${bulkRun.running.length} đang chạy · ${bulkRun.queue.length} đang chờ · ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : ((bulkRun.done.length||bulkRun.failed.length)? `<div class="muted" style="margin-top:6px">Lượt hàng loạt gần nhất: ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : '');
   return lockBannerHTML() + `<div class="card"><h3>⚡ Chạy hàng loạt nhiều dự án</h3>
-    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — app tự chạy toàn trình cho từng dự án (ảnh chuẩn → ảnh → video → ghép). Các dự án KHỞI ĐỘNG SO LE cách nhau 2 phút 30 giây để không dồn lệnh lên cầu Flow.</p>
+    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — app tự chạy toàn trình cho từng dự án (ảnh chuẩn → ảnh → video → ghép). Ảnh chuẩn + ảnh của các dự án chạy ĐỒNG LOẠT; riêng khâu GEN VIDEO vào so le — mỗi dự án cách dự án trước 2 phút 30 giây — để không dồn lệnh video lên cầu Flow.</p>
     <div class="btnrow" style="margin-top:8px">
       <button class="btn small" onclick="App.bulkSelectScripted()">☑ Chọn tất cả đã có kịch bản</button>
       <button class="btn small" onclick="App.bulkClearSel()">Bỏ chọn hết</button>
@@ -2412,11 +2422,11 @@ function bulkRunStart(){
   if(!ids.length){ toast('Chưa chọn dự án nào đủ điều kiện (đã có kịch bản, chưa ghép xong)'); return; }
   const e=bulkEst(); const conc=Math.max(1, Math.min(3, S.settings.bulkConc||2));
   if(!confirm('Chạy hàng loạt '+ids.length+' dự án, song song tối đa '+conc+' dự án cùng lúc?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → ghép.')) return;
-  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], conc, lastStartAt:0, started:0};
+  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], conc}; __lastVidPhaseAt=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) delete p._vidPhaseAt; });
   toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án (song song tối đa '+conc+')');
   bulkTick(); renderProjects();
 }
-function bulkRunStop(){ if(!bulkRun.active) return; bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) p.autoRun=false; }); bulkRun={active:false, queue:[], running:[], done:bulkRun.done, failed:bulkRun.failed, conc:bulkRun.conc, lastStartAt:bulkRun.lastStartAt||0, started:bulkRun.started||0}; save(); renderProjects(); toast('Đã dừng lượt chạy hàng loạt'); }
+function bulkRunStop(){ if(!bulkRun.active) return; bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) p.autoRun=false; }); bulkRun={active:false, queue:[], running:[], done:bulkRun.done, failed:bulkRun.failed, conc:bulkRun.conc}; save(); renderProjects(); toast('Đã dừng lượt chạy hàng loạt'); }
 function bulkStartProj(p){ Object.keys(autoTries).forEach(k=>{ if(k.indexOf(p.id+':')===0) delete autoTries[k]; }); p._anchorTried=false; p._anchorFails=0; p.autoRun=true; save(); }
 function bulkTick(){
   if(!bulkRun.active) return;
@@ -2425,8 +2435,7 @@ function bulkTick(){
     const busy=(p.segments||[]).some(s=> slotBusy97(s.kf&&s.kf.status)||slotBusy97(s.vid&&s.vid.status)) || p.anchorBusy || p._drvBusy || (p.asmResult&&p.asmResult.status==='processing'&&asmBusy);
     if(!p.autoRun && !busy){ bulkRun.failed.push(id); return false; }
     return true; });
-  /* V10.64 (TD chốt): SO LE 150 giây giữa các lần KHỞI ĐỘNG dự án — mỗi tick chỉ mở tối đa 1 dự án mới, và phải cách lần mở trước >=150s (dự án đầu mở ngay). Bộ chọn 1–3 giờ là TRẦN số dự án chạy cùng lúc. */
-  if(bulkRun.queue.length && bulkRun.running.length<bulkRun.conc && (bulkRun.started===0 || Date.now()-(bulkRun.lastStartAt||0)>=150000)){ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(p){ bulkStartProj(p); bulkRun.running.push(id); bulkRun.lastStartAt=Date.now(); bulkRun.started++; } }
+  while(bulkRun.running.length<bulkRun.conc && bulkRun.queue.length){ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(!p) continue; bulkStartProj(p); bulkRun.running.push(id); }
   bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) driveOneProject(p); });
   if(!bulkRun.queue.length && !bulkRun.running.length){ bulkRun.active=false; save(); renderProjects(); toast('⚡ Hàng loạt kết thúc: xong '+bulkRun.done.length+' dự án'+(bulkRun.failed.length? ' · dừng lỗi '+bulkRun.failed.length+' dự án (mở từng dự án xem chi tiết)' : ' — tất cả đều xong 🎉'), 8000); return; }
   const sig=bulkRun.running.join(',')+'|'+bulkRun.queue.length+'|'+bulkRun.done.length+'|'+bulkRun.failed.length;
