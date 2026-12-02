@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.75</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.76</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -466,6 +466,10 @@
         <input type="password" id="cfgKey" placeholder="Key của cầu — tự đặt qua Codespaces secret rồi nhập tại đây">
         <div class="btnrow"><button class="btn" id="cfgTest">Kiểm tra kết nối</button></div>
         <div class="log" id="cfgLog" style="margin-top:8px">Sẵn sàng.</div>
+        <h4 style="margin:18px 0 4px">Xuất / Nhập cài đặt</h4>
+        <p class="muted">Gom toàn bộ cài đặt (3 địa chỉ cầu, key cầu Muse, key + mật khẩu admin Flow, bể key Gemini, nhân vật, giọng và mọi tuỳ chọn — KHÔNG gồm dự án) thành 1 file để mang sang địa chỉ app mới: mở app ở địa chỉ cũ bấm Xuất, sang địa chỉ mới bấm Nhập.</p>
+        <div class="btnrow"><button class="btn" onclick="App.exportSettings()">⬇ Xuất cài đặt</button><button class="btn" onclick="App.importSettingsPick()">⬆ Nhập cài đặt</button><input type="file" id="setFile" accept=".json,application/json" style="display:none" onchange="App.importSettingsFile(this)"></div>
+        <p class="muted" style="color:#e0a23c">⚠ File cài đặt chứa cả key và mật khẩu — cất cẩn thận, đừng gửi cho người khác.</p>
         <h4 style="margin:18px 0 4px">Nạp tài khoản Muse (cookie)</h4>
         <label class="fl">Tên nhãn tài khoản</label>
         <input type="text" id="accLabel" placeholder="VD: Acc 1, Acc 2... (để trống = tự đặt Acc tiếp theo)">
@@ -2283,6 +2287,46 @@ async function startPower(){
   toast('Xưởng chưa lên sau ~4 phút — bấm Bật xưởng để thử lại', 6000);
 }
 window.App = window.App || {}; Object.assign(window.App,{ togglePower, paintPower, startPower });
+
+/* ---------------- V10.76: Xuất / Nhập cài đặt (mang settings sang địa chỉ app mới) ---------------- */
+function collectSettings(){
+  return { app:'td-muse-studio', kind:'settings', ver:1, exportedAt:new Date().toISOString(),
+    ls:{ url:localStorage.getItem(LS_URL)||'', key:localStorage.getItem(LS_KEY)||'' },
+    settings:(typeof S!=='undefined' && S.settings) ? JSON.parse(JSON.stringify(S.settings)) : {} };
+}
+function exportSettings(){
+  const blob=new Blob([JSON.stringify(collectSettings(), null, 2)], { type:'application/json' });
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='td-studio-settings.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 4000);
+  toast('Đã xuất file cài đặt ✓ — file chứa key, cất cẩn thận');
+}
+function importSettingsPick(){ const f=document.getElementById('setFile'); if(f){ f.value=''; f.click(); } }
+async function importSettingsFile(inp){
+  const file=inp && inp.files && inp.files[0]; if(!file) return;
+  let text='';
+  try{ text=await new Promise((res, rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result||'')); r.onerror=()=>rej(new Error('read')); r.readAsText(file); }); }
+  catch(e){ toast('Không đọc được file — chưa nhập gì cả', 5000); return; }
+  let data=null;
+  try{ data=JSON.parse(text); }catch(e){ toast('File không phải JSON hợp lệ — chưa nhập gì cả', 5000); return; }
+  if(!data || typeof data!=='object' || Array.isArray(data) || !data.settings || typeof data.settings!=='object' || Array.isArray(data.settings)){
+    toast('File không đúng định dạng cài đặt TD Studio — chưa nhập gì cả', 5000); return;
+  }
+  /* validate xong hết mới ghi — không ghi nửa vời */
+  if(data.ls && typeof data.ls==='object'){
+    if(typeof data.ls.url==='string') localStorage.setItem(LS_URL, data.ls.url);
+    if(typeof data.ls.key==='string') localStorage.setItem(LS_KEY, data.ls.key);
+  }
+  S.settings=JSON.parse(JSON.stringify(data.settings));
+  save();
+  try{ const u=$('#cfgUrl'), k=$('#cfgKey'); if(u) u.value=localStorage.getItem(LS_URL)||''; if(k) k.value=localStorage.getItem(LS_KEY)||''; }catch(e){}
+  try{ renderFlowCfg(); }catch(e){}
+  try{ renderGemCfg(); }catch(e){}
+  try{ renderCfgStrip(); }catch(e){}
+  try{ renderOptions(); }catch(e){}
+  toast('Đã nhập cài đặt ✓ — tải lại trang để áp dụng sạch hoàn toàn', 6000);
+}
+window.App = window.App || {}; Object.assign(window.App,{ exportSettings, importSettingsPick, importSettingsFile });
 function flashSaved(){ const n=$('#saveNote'); if(n){ n.textContent='Đã lưu ✓'; clearTimeout(flashSaved._t); flashSaved._t=setTimeout(()=>{ n.textContent=''; },1600); } }
 function paintSetSummary(){ const el=$('#setSummary'); if(!el) return; const g=gemCfg(), f=flowCfg();
   el.textContent='Đạo diễn: '+(g.engine==='muse'?'Muse':(g.engine==='gemini-web'?'Gemini Web · Hydrogen (Pro)':('Gemini · '+g.model)))+' · Ảnh: '+(f.engImage==='flow'?'Flow':'Muse')+' · Video: '+(f.engVideo==='flow'?('Flow '+(f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1')):'Muse'); }
