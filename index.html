@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.79</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.80</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1135,6 +1135,10 @@ function projStatus(p){
   if(vids.some(v=>v==='done')) return ['','Đang làm dở'];
   return ['','Nháp'];
 }
+function dirStageBadge(p){ const ss=p&&p.scriptStage; if(!ss||!ss.phase) return '';
+  const map={ A:'✍️ Đạo diễn: lệnh A — viết kịch bản…', gate:'🔢 Đạo diễn: chốt thoại…', B:'🎬 Đạo diễn: lệnh B — viết prompt…', B1:'🎬 Đạo diễn: lệnh B1 — viết prompt ảnh…', B2:'🎬 Đạo diễn: lệnh B2 — viết prompt video…', failed:'⚠️ Đạo diễn lỗi — mở dự án soạn lại' };
+  const t=map[ss.phase]; if(!t) return '';
+  return '<div style="margin-top:4px;color:'+(ss.phase==='failed'?'#e5534b':'#2f7de1')+';font-weight:600">'+t+'</div>'; }
 function renderProjects(){
   const _sv=_svPos();
   const el=$('#projectList'); const ws=$('#workspace');
@@ -1154,7 +1158,7 @@ function renderProjects(){
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div></div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div><button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div><button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -2608,7 +2612,7 @@ function stageLineHTML(slot, kind, segId){ if(!slot||!slot.stage) return ''; ret
 
 function refreshStageDom(){ const p=activeProject(); if(!p) return; (p.segments||[]).forEach(sg=>{ [['kf',sg.kf],['vid',sg.vid],['board',sg.board]].forEach(([k,sl])=>{ if(!sl) return; const el=document.getElementById('stage-'+k+'-'+sg.id); if(el){ el.textContent=stageText(sl); el.style.color= sl.stage==='failed'? '#ff8a8a' : '#9fd6a8'; } }); }); }
 function autoQueueActive(){ return !!((typeof bulkRun!=='undefined' && bulkRun.active) || (S.projects||[]).some(p=>p.autoRun) || batchRunning || producingAll); }
-function lockGuard(){ if(!autoQueueActive()) return false; toast('🔒 Đang khoá thao tác gen tay vì hàng đợi tự động đang chạy — dừng hàng đợi (nút ⏹ ở banner vàng) để mở khoá', 5000); return true; }
+function lockGuard(){ if(scriptRunning){ toast('🔒 Đang tạo kịch bản hàng loạt — chờ các chuỗi đạo diễn chạy xong đã', 5000); return true; } if(!autoQueueActive()) return false; toast('🔒 Đang khoá thao tác gen tay vì hàng đợi tự động đang chạy — dừng hàng đợi (nút ⏹ ở banner vàng) để mở khoá', 5000); return true; }
 function lockBannerHTML(){ if(!autoQueueActive()) return ''; const n=(S.projects||[]).filter(p=>p.autoRun).length; return '<div class="card" style="border:1px solid #b58900;background:rgba(181,137,0,.12)"><b>🔒 Đang khoá thao tác gen tay</b><div class="muted" style="margin-top:4px">Hàng đợi tự động đang chạy'+(n? ' ('+n+' dự án)':'')+' — khoá để tránh gen trùng đốt credits. Các lượt gen tự động vẫn chạy bình thường.</div><div class="btnrow" style="margin-top:8px"><button class="btn danger" onclick="App.stopAutoQueue()">⏹ Dừng hàng đợi — mở khoá</button></div></div>'; }
 function stopAutoQueue(){ if(typeof bulkRun!=='undefined' && bulkRun.active) bulkRunStop(); (S.projects||[]).forEach(p=>{ if(p.autoRun) p.autoRun=false; }); batchStop=true; save(); try{ renderProjects(); }catch(e){} try{ renderProductionZone(); }catch(e){} toast('Đã dừng hàng đợi — thao tác gen tay đã mở khoá'); }
 Object.assign(window.App,{ stopAutoQueue });
@@ -3061,7 +3065,8 @@ async function analyzeImages(images){
   const content=[{ type:'text', text:'Bạn nhận được các ảnh của MỘT sản phẩm cần bán, gồm 2 loại: ẢNH CHỤP SẢN PHẨM (nhìn thấy hình dáng sản phẩm) và ẢNH CHỮ (ảnh chụp màn hình thông số kỹ thuật, mô tả sản phẩm, hoặc chữ trên bao bì). Nhiệm vụ: nhận diện sản phẩm và viết MÔ TẢ SẢN PHẨM theo đúng 2 tầng. TẦNG 1 — SỰ THẬT NHÌN THẤY (chỉ lấy từ ảnh, TUYỆT ĐỐI không suy đoán): tên/hãng/model nếu có chữ in, hình dáng, màu sắc, chất liệu nhìn thấy được, TỪNG bộ phận nhìn thấy (núm vặn/mặt số và đúng ký hiệu trên đó, nút bấm, tay cầm, nắp, khoá nếu có) và mọi con số/thông số đọc được từ ảnh chữ — chép CHÍNH XÁC nguyên văn, không làm tròn. TẦNG 2 — SUY LUẬN LỢI ÍCH (được phép suy luận theo loại sản phẩm để kịch bản có chất liệu, nhưng CHỈ ở mức công năng/lợi ích/ứng dụng — TUYỆT ĐỐI không bịa thông số, công nghệ, chất liệu hay phụ kiện cụ thể không nhìn thấy trong ảnh): chức năng và công năng chính; ứng dụng thực tế trong đời sống (dùng khi nào, ở đâu, cho ai); vấn đề của người dùng mà sản phẩm giải quyết; điểm mạnh về chất lượng và trải nghiệm suy ra từ thiết kế nhìn thấy. Chỉ khi ẢNH CHỮ rõ ràng nói về một sản phẩm KHÁC HẲN với ảnh chụp thì mới bỏ qua ảnh chữ đó và đặt "mixed":true; ngược lại "mixed":false. Trả về DUY NHẤT một JSON, không giải thích thêm: {"name":"tên sản phẩm","category":"loại sản phẩm — một cụm ngắn gọn, VD: đồ gia dụng nhà bếp, phụ kiện điện thoại, mỹ phẩm chăm sóc da, thời trang nữ, đồ mẹ và bé","points":"mở đầu bằng dòng [SỰ THẬT NHÌN THẤY] rồi mỗi ý một dòng thuộc tầng 1, sau đó dòng [CÔNG NĂNG & LỢI ÍCH] rồi mỗi ý một dòng thuộc tầng 2","mixed":false}' }];
   imgs.forEach(u=>content.push({ type:'image_url', image_url:{ url:u } }));
   const ask=async(extra)=>{ const c=extra? content.concat([{type:'text', text:extra}]) : content;
-    const data=await aiChat([{ role:'user', content:c }], { json:true });
+    /* V10.80 (TD chốt 03/12): phân tích SP LUÔN đi bể key Gemini API (Lite) — không theo engine đạo diễn đang chọn */
+    const data=await gemApiRun([{ role:'user', content:c }], true);
     const text=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
     return parseLooseJSON(text); };
   let j=await ask('');
@@ -3564,7 +3569,7 @@ async function gateDialogueScenes(scenes, st, prod){
   }
   /* V10.56: TD bỏ luôn thông báo 'thoại dài hơn luật' — chốt chặn gắn cờ im lặng, nút Tạo lại thoại vẫn còn trên thẻ scene */
 }
-async function genScriptV2(prod, st){
+async function genScriptV2(prod, st, onStage){
   /* V10.21 (TD chốt 24/11): ĐẠO DIỄN 1 LỆNH — prompt GỌN theo đúng ý TD: đọc dữ liệu có sẵn, trả về trong MỘT lần gọi: profile + prompt ẢNH CHUẨN + kịch bản từng cảnh + prompt ảnh (storyboard HOẶC keyframe tuỳ chế độ đang chọn, không trả cả hai) + prompt video. Luật gen ảnh/video phía app giữ nguyên không đổi. */
   const sys='Bạn là đạo diễn video review TikTok. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
   const isRev = st.format==='review'||st.format==='pov';
@@ -3603,12 +3608,14 @@ async function genScriptV2(prod, st){
     prevEnd=String(s.end_state||'');
   }
   /* V10.39: CHỐT CHẶN THOẠI trước lệnh B — lệnh B dùng kịch bản đã qua chốt. */
+  if(onStage) onStage('gate');
   await gateDialogueScenes(scenes, st, prod);
   /* Lệnh 2: viết prompt cho các cảnh vừa chốt — lỗi lệnh này KHÔNG làm mất kịch bản */
   /* V10.44: đếm prompt theo ĐÚNG chế độ — board bắt buộc sb_prompt+vid_prompt, kf bắt buộc kf_prompt+vid_prompt; thiếu thì gọi lệnh B thêm 1 vòng, chỉ điền vào ô còn trống. */
   const boardMode=(st.boardMode||'board')!=='kf';
   const mergePr=(pr)=>{ if(pr && Array.isArray(pr.prompts)){ pr.prompts.forEach((pp,i)=>{ if(scenes[i] && pp){ if(pp.sb_prompt && !scenes[i].sb_prompt) scenes[i].sb_prompt=String(pp.sb_prompt); if(pp.kf_prompt && !scenes[i].kf_prompt) scenes[i].kf_prompt=String(pp.kf_prompt); if(pp.vid_prompt && !scenes[i].vid_prompt) scenes[i].vid_prompt=String(pp.vid_prompt); } }); } };
   const strictFilled=()=> scenes.filter(sc=> { const base= boardMode? !!(sc.sb_prompt&&sc.vid_prompt) : !!(sc.kf_prompt&&sc.vid_prompt); return base && /PHYSICAL CONSISTENCY/.test(sc.vid_prompt||'') && /PRODUCT PARTS/.test(sc.vid_prompt||''); }).length; /* V10.58: vid_prompt thiếu khối vật lý/bộ phận = chưa đạt, đi đường viết lại */
+  if(onStage) onStage('B');
   let pr = await genPromptsV2(prod, st, a.profile, scenes);
   if(!pr) pr = await genPromptsV2(prod, st, a.profile, scenes);
   mergePr(pr);
@@ -3990,9 +3997,10 @@ function fashionBlocksOk(kf, vid, mode){
   if(mode==='hook'){ const cl=lines.filter(l=> /Camera:\s*close-?up/i.test(l)); if(cl.length && (cl.length!==2 || !cl.every(l=> /dolly|pan/i.test(l)))) return false; }
   return true;
 }
-async function genScriptFashion(prod, st){
+async function genScriptFashion(prod, st, onStage){
   const mode=fashionModeOf(st);
   const a=await fashionCallA(prod, st);
+  if(onStage) onStage('gate');
   if(!a || !Array.isArray(a.scenes) || !a.scenes.length) return null;
   const scenes=[]; let smix68=null;
   if(mode==='talk'){
@@ -4042,7 +4050,9 @@ async function genScriptFashion(prod, st){
   if(mode==='mix'){ profile.lookCount=[...new Set(scenes.flatMap(sc=> (sc.shots||[]).map(sh=> +(sh.look_no||0))))].filter(n=> n>=1).length; profile.neoShort=String(a.neo_short||''); profile.lookSeg=scenes.map(sc=> [...new Set((sc.shots||[]).map(sh=> +(sh.look_no||0)))].filter(n=> n>=1).length); }
   if(mode==='hook') profile.hookText=(scenes[0]&&scenes[0].hook_text)||[];
   const ctx={ spec:a.spec||{}, profile:a.profile||{}, scenes, styleMap:(mode==='mix'? (smix68 || (Array.isArray(a.style_map)? a.style_map : null)) : null) };
+  if(onStage) onStage('B1');
   let b1=await fashionCallB1(prod, st, ctx); if(!b1) b1=await fashionCallB1(prod, st, ctx);
+  if(onStage) onStage('B2');
   let b2=await fashionCallB2(prod, st, ctx); if(!b2) b2=await fashionCallB2(prod, st, ctx);
   const merge=()=>{ if(mode==='mix'){ const lk=(b1&&Array.isArray(b1.prompts)? b1.prompts : []).map(p=> String((p&&p.kf_prompt)||'')); profile.lookKf=lk; scenes.forEach((sc,i)=>{ const p2=b2&&Array.isArray(b2.prompts)? b2.prompts[i] : null; if(p2&&p2.vid_prompt) sc.vid_prompt=String(p2.vid_prompt); const mine=[...new Set((sc.shots||[]).map(sh=> +(sh.look_no||0)))].sort((x,y)=> x-y); const parts=mine.filter(n=> lk[n]).map(n=> (n===0? 'HOOK' : 'LOOK '+n)+': '+lk[n]); if(parts.length) sc.kf_prompt=parts.join('\n'); }); return; } scenes.forEach((sc,i)=>{ const p1=b1&&Array.isArray(b1.prompts)? b1.prompts[i] : null; const p2=b2&&Array.isArray(b2.prompts)? b2.prompts[i] : null;
     if(p1&&p1.kf_prompt) sc.kf_prompt=String(p1.kf_prompt);
@@ -4209,7 +4219,10 @@ async function runBatch(){
 async function scriptIntoProject(proj, prod, st){
   lastAiError='';
   const isFashion=(proj.fmtKind==='fashion'||st.format==='fashion');
-  let v2=null; try{ v2= isFashion? await genScriptFashion(prod, st) : await genScriptV2(prod, st); }catch(e){ if(e && e.transport){ lastAiError=String((e&&e.message)||e); throw e; } v2=null; }
+  /* V10.80: nhãn giai đoạn của chuỗi đạo diễn thuộc dự án này (hiện trên thẻ dự án) */
+  const setStage=ph=>{ try{ proj.scriptStage={phase:ph, at:Date.now()}; save(); renderProjects(); }catch(e){} };
+  setStage('A');
+  let v2=null; try{ v2= isFashion? await genScriptFashion(prod, st, setStage) : await genScriptV2(prod, st, setStage); }catch(e){ if(e && e.transport){ lastAiError=String((e&&e.message)||e); setStage('failed'); throw e; } v2=null; }
   if(v2){
     proj.schema='v3'; proj.scriptMode='v3';
     proj.script2={ profile:v2.profile, voice:voiceProfile(st) };
@@ -4235,6 +4248,7 @@ async function scriptIntoProject(proj, prod, st){
       sg.dur=st.sceneDur||10;
       sg.fashionFlag=!!sc.fashionFlag; if(sc.dur) sg.dur=+sc.dur;
     });
+    setStage('done');
     return true;
   }
   let scenes=null, usedAI=true;
@@ -4242,6 +4256,7 @@ async function scriptIntoProject(proj, prod, st){
   if(!scenes){ scenes=genScriptFallback(prod, st); usedAI=false; }
   proj.scriptMode = usedAI? 'ai' : 'fallback';
   scenes.forEach((sc,i)=>{ if(proj.segments[i]){ const sg=proj.segments[i]; sg.dialogueFlag=false; sg.visual=sc.visual||''; sg.dialogue=sc.dialogue||''; sg.sceneScript=sc.visual||''; sg.camera=sc.camera||''; sg.timeline=sc.timeline||''; } });
+  setStage('done');
   return usedAI;
 }
 /* V10.45 (TD chốt 27/11): cảnh bị gắn cờ thoại dài hơn luật có nút tạo lại — chạy lại chốt chặn cho đúng cảnh đó rồi viết lại prompt của cảnh theo thoại mới. */
@@ -4319,6 +4334,17 @@ function ideaSubject(st){ const fm=curFmt(); switch(st.format){
   case 'story': return ({ 'tam-su':'Kể chuyện tâm sự', 'kinh-di':'Kể chuyện kinh dị', 'hai':'Kể chuyện hài', 'chua-lanh':'Kể chuyện chữa lành' })[fm.genre] || 'Kể chuyện';
   default: return 'Video mới'; } }
 let scriptRunning=false;
+/* V10.80 (TD chốt 03/12): ĐẠO DIỄN SONG SONG — tối đa DIR_CHAIN_MAX chuỗi đạo diễn chạy đồng thời
+   (khớp bể 3 nick ChatGPT; cầu tự chia lệnh theo nick). Đơn vị = 1 mẫu của 1 SP / 1 dự án.
+   Trong mỗi chuỗi vẫn TUẦN TỰ A -> chốt thoại -> B; một chuỗi lỗi không chặn các chuỗi khác.
+   Lịch chạy phía app — áp cho mọi engine đạo diễn (ChatGPT / Gemini Web / bể API). */
+const DIR_CHAIN_MAX=3;
+async function runDirChains(unitFns){
+  let next=0;
+  const worker=async()=>{ while(next<unitFns.length){ const fn=unitFns[next++]; await fn(); } };
+  const n=Math.max(1, Math.min(DIR_CHAIN_MAX, unitFns.length));
+  await Promise.all(Array.from({length:n}, ()=>worker()));
+}
 async function createScripts(){
   if(scriptRunning || batchRunning) return;
   const st=S.settings;
@@ -4329,6 +4355,7 @@ async function createScripts(){
   if(needsProd && !prods.length){ toast('Thêm ít nhất 1 sản phẩm trước'); return; }
   scriptRunning=true; renderBatch(); uiTaskStart('scripts','Điều khiển','Đang tạo kịch bản bằng AI...');
   let made=0; let firstId=null; let fallbackUsed=false;
+  const units=[];
   try{
     if(useProds){
       for(const prod of prods){
@@ -4337,21 +4364,28 @@ async function createScripts(){
         const jobsP = multiT? selP.map(t=>({tpl:t, ver:1})) : selP.flatMap(t=>{ const a=[]; for(let v=1; v<=st.versions; v++) a.push({tpl:t, ver:v}); return a; });
         for(const jf of jobsP){
           const stP=Object.assign({}, st, { template:jf.tpl, versions: multiT? selP.length : st.versions, tplName: multiT? TEMPLATES[jf.tpl] : '', siblingTpls: jobsP.length>1? selP.map(t=>TEMPLATES[t]) : null, siblingSelf: TEMPLATES[jf.tpl], activeChar: prod.charId||st.activeChar });
-          const proj=createAutoProject(prod, stP, jf.ver);
-          if(!firstId) firstId=proj.id;
-          try{ if(!(await scriptIntoProject(proj, prod, stP))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
-          made++; save(); renderProjects();
+          units.push({prod, stP, ver:jf.ver});
         }
       }
     } else {
-      const subj=ideaSubject(st);
-      const pseudo={ name:subj, desc:fmtPromptText(st), note:'', images:[] };
-      const proj=createAutoProject(pseudo, st, 1);
-      if(!firstId) firstId=proj.id;
-      proj.name=((FORMATS[st.format]||{}).name||st.format)+' — '+subj;
-      try{ if(!(await scriptIntoProject(proj, pseudo, st))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
-      made=1;
+      units.push({pseudo:true});
     }
+    await runDirChains(units.map((u,ui)=>async()=>{
+      if(u.pseudo){
+        const subj=ideaSubject(st);
+        const pseudo={ name:subj, desc:fmtPromptText(st), note:'', images:[] };
+        const proj=createAutoProject(pseudo, st, 1);
+        if(!firstId) firstId=proj.id;
+        proj.name=((FORMATS[st.format]||{}).name||st.format)+' — '+subj;
+        try{ if(!(await scriptIntoProject(proj, pseudo, st))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
+        made=1; save(); renderProjects();
+        return;
+      }
+      const proj=createAutoProject(u.prod, u.stP, u.ver);
+      if(ui===0) firstId=proj.id;
+      try{ if(!(await scriptIntoProject(proj, u.prod, u.stP))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
+      made++; save(); renderProjects();
+    }));
   } finally { scriptRunning=false; uiTaskDone('scripts'); save(); renderBatch(); renderProjects(); }
   if(fallbackUsed) toast('AI lỗi ở vài dự án nên đã dùng kịch bản mẫu'+(lastAiError? ' — lỗi: '+lastAiError.slice(0,140) : '')+' — mở dự án kiểm tra lại nhé', 6000);
   if(made){ toast('Đã tạo '+made+' dự án có kịch bản — mở dự án để sản xuất'); gotoView('projects'); if(firstId) openProject(firstId); }
