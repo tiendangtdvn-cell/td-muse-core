@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.77</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.78</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -416,7 +416,7 @@
       <div class="card">
         <h3>🎬 Đạo diễn — viết kịch bản & phân tích sản phẩm</h3>
         <label class="fl">Đạo diễn chính</label>
-        <select id="gemEngine"><option value="gemini">Gemini (đạo diễn chính)</option><option value="gemini-web">Gemini Web — nick Pro qua cầu (Hydrogen)</option><option value="muse">Muse (như cũ)</option></select>
+        <select id="gemEngine"><option value="gemini">Gemini (đạo diễn chính)</option><option value="gemini-web">Gemini Web — nick Pro qua cầu (Hydrogen)</option><option value="muse">Muse (như cũ)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api (nick ChatGPT)</option></select>
         <label class="fl">Model Gemini</label>
         <select id="gemModel"><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite — nhanh nhất, ít quá tải</option></select>
         <p class="muted" style="margin:0 0 6px">Làn API cố định Gemini 3.5 Flash Lite (TD chốt 26/11: bỏ hẳn xoay tua model — Lite chạy nhanh và chắc; đạo diễn chính vẫn là Gemini Web Hydrogen qua cầu).</p>
@@ -437,6 +437,17 @@
           <label class="fl">Địa chỉ cầu Gemini Web</label>
           <input type="text" id="gemWebUrl" placeholder="https://...-8083.app.github.dev">
           <p class="muted" style="margin:0 0 6px">Đạo diễn chạy bằng nick Gemini Pro qua cầu — model cố định Gemini 4 Hydrogen, không trần free, không xoay tua. Xưởng phải đang bật thì cầu mới sống.</p>
+        </div>
+                <div id="gptCfgBox" style="display:none">
+          <label class="fl">Địa chỉ cầu ChatGPT</label>
+          <input type="text" id="gptUrl" placeholder="https://chatgpt.tiendawng.dpdns.org">
+          <label class="fl">Key cầu ChatGPT (chính là key đăng nhập panel chatgpt2api)</label>
+          <input type="password" id="gptKey" placeholder="Dán key cầu ChatGPT vào đây">
+          <label class="fl">Model đạo diễn ChatGPT</label>
+          <select id="gptChatModel"><option value="auto">auto — ChatGPT tự chọn model (khuyên dùng)</option><option value="gpt-5.6">gpt-5.6</option></select>
+          <label class="fl">Model gen ảnh ChatGPT (dùng khi chọn "Gen ảnh qua ChatGPT" ở tab Xưởng)</label>
+          <select id="gptImgModel"><option value="gpt-image-2">gpt-image-2</option><option value="gpt-image-2.5">gpt-image-2.5</option><option value="gpt-image-2.6">gpt-image-2.6</option></select>
+          <p class="muted" style="margin:0 0 6px">Cầu chạy bằng nick ChatGPT đã nạp trong panel chatgpt.tiendawng.dpdns.org — xưởng phải đang bật thì cầu mới sống. Đạo diễn ChatGPT lỗi thì app tự rơi xuống bể key Gemini API (nếu bể có key).</p>
         </div>
         <div class="btnrow"><button class="btn" id="gemTest">Kiểm tra kết nối</button></div>
         <div class="log" id="gemLog" style="margin-top:8px">Chưa kiểm tra.</div>
@@ -520,7 +531,8 @@ const DEFAULT_SETTINGS={ charMode:'review', bgImage:'', charRefs:[], template:'r
   expression:'tnhien', animalTalk:false, retry:0, boardMode:'board', charLib:[], activeChar:'', char2:'', useChar2:false,
   dialogue:true, format:'review', fmtStore:{}, tplMulti:null, bulkConc:2, occasion:'thuong',
   flow:{ engImage:'muse', engVideo:'muse', url:'', key:'', vidModel:'omni11', adminUser:'', adminPass:'' },
-  gemini:{ engine:'gemini', key:'', model:'gemini-3.5-flash-lite', modelCustom:'', webKey:'', webUrl:'' } };
+  gemini:{ engine:'gemini', key:'', model:'gemini-3.5-flash-lite', modelCustom:'', webKey:'', webUrl:'' },
+  chatgpt:{ url:'https://chatgpt.tiendawng.dpdns.org', key:'', chatModel:'auto', imgModel:'gpt-image-2' } };
 const ASM_DEFAULTS={ trimSilence:true, subOn:false, subSize:'vua', subPos:'duoi', subStyle:'tiktok',
   subColor:'trang', coverTitle:'', ctaEnd:false, logo:'', speed:'1', musicName:'', headCut:'0' };
 let S = loadState();
@@ -656,6 +668,9 @@ function gemCfg(){ const g=(typeof S!=='undefined' && S.settings && S.settings.g
     model:(g.modelCustom||'').trim() || sel,
     modelSel:sel, modelCustom:(g.modelCustom||''),
     webKey:(g.webKey||'').trim(), webUrl:((g.webUrl||'').trim()||DEFAULT_GEMWEB_URL).replace(/\/+$/,'') }; }
+function gptCfg(){ const c=(typeof S!=='undefined' && S.settings && S.settings.chatgpt)||{};
+  return { url:(((c.url||'').trim())||'https://chatgpt.tiendawng.dpdns.org').replace(/\/+$/,''), key:(c.key||'').trim(),
+    chatModel:(c.chatModel||'auto'), imgModel:(c.imgModel||'gpt-image-2') }; }
 let lastGemToastAt=0;
 const __dsCache=new Map();
 async function downscaleDataURI(u, maxDim){
@@ -870,8 +885,82 @@ function gemPoolDel(i){ const gm=gemPool(); const k=gm.keys[i]; gm.keys.splice(i
   save(); renderGemPool(); toast('Đã xoá key khỏi bể — còn '+gm.keys.length+' key'); }
 function gemPoolResetBench(){ const gm=gemPool(); gm.bench={}; save(); renderGemPool(); toast('Đã cho mọi key trong bể hoạt động lại'); }
 window.App = window.App || {}; Object.assign(window.App,{ gemPoolAdd, gemPoolDel, gemPoolResetBench });
+/* ===== V10.78: LÀN CHATGPT (cầu chatgpt2api) — đạo diễn + gen ảnh ===== */
+async function gptChatRun(messages){
+  const c=gptCfg();
+  if(!c.key) throw new Error('Chưa nhập key cầu ChatGPT — dán key ở tab Cài đặt, mục Đạo diễn (chọn đạo diễn ChatGPT rồi dán key)');
+  const msgs=[];
+  for(const m of (messages||[])){
+    if(!m) continue;
+    const role=m.role||'user'; const ct=m.content;
+    if(typeof ct==='string'){ if(ct) msgs.push({role, content:ct}); continue; }
+    if(Array.isArray(ct)){ const parts=[];
+      for(const part of ct){
+        if(part.type==='text'){ if(part.text) parts.push({type:'text', text:part.text}); }
+        else if(part.type==='image_url'){ let u=part.image_url&&part.image_url.url; if(!u) continue;
+          if(!u.startsWith('data:')){ try{ u=await urlToDataURI(u); }catch(e){ continue; } }
+          u=await downscaleDataURI(u, 1536);
+          parts.push({type:'image_url', image_url:{url:u}}); }
+      }
+      if(parts.length) msgs.push({role, content:parts});
+    }
+  }
+  if(!msgs.length) throw new Error('ChatGPT: không có nội dung để gửi');
+  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 300000);
+  let res;
+  try{ res=await fetch(c.url+'/v1/chat/completions',{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:JSON.stringify({ model:c.chatModel, stream:false, messages:msgs }), signal:ctl.signal }); }
+  catch(e){ throw new Error('Không gọi được cầu ChatGPT: '+String((e&&e.message)||e).slice(0,140)+' — kiểm tra xưởng đã bật chưa'); }
+  finally{ clearTimeout(to); }
+  const data=await res.json().catch(()=>null);
+  if(!res.ok) throw new Error('Cầu ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160));
+  const out=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
+  if(!out) throw new Error('Cầu ChatGPT trả lời rỗng');
+  window.__lastGemModel='ChatGPT · '+c.chatModel+' (cầu chatgpt)';
+  return data;
+}
+async function gptGenImageRaw(prompt, imgs, ratio){
+  const c=gptCfg();
+  if(!c.key) throw new Error('Chưa nhập key cầu ChatGPT — dán key ở tab Cài đặt, mục Đạo diễn');
+  const size=(ratio==='16:9')? '1536x1024' : '1024x1536';
+  const refs=[];
+  for(const u of (imgs||[])){
+    if(!u) continue;
+    let du=u;
+    if(!du.startsWith('data:')){ try{ du=await urlToDataURI(du); }catch(e){ continue; } }
+    du=await downscaleDataURI(du, 1536);
+    if(du) refs.push(du);
+  }
+  const hasRefs=refs.length>0;
+  const body={ model:c.imgModel, prompt, size, response_format:'url', n:1 };
+  if(hasRefs) body.images=refs;
+  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 600000);
+  let res;
+  try{ res=await fetch(c.url+(hasRefs?'/v1/images/edits':'/v1/images/generations'),{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:JSON.stringify(body), signal:ctl.signal }); }
+  catch(e){ throw new Error('Không gọi được cầu ChatGPT (gen ảnh): '+String((e&&e.message)||e).slice(0,140)+' — kiểm tra xưởng đã bật chưa'); }
+  finally{ clearTimeout(to); }
+  const data=await res.json().catch(()=>null);
+  if(!res.ok) throw new Error('Gen ảnh ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160));
+  const d0=data&&data.data&&data.data[0];
+  if(d0&&d0.url) return d0.url;
+  if(d0&&d0.b64_json) return 'data:image/png;base64,'+d0.b64_json;
+  throw new Error('Cầu ChatGPT không trả ảnh');
+}
+async function importGptImage(url){
+  if(!url || typeof url!=='string' || url.startsWith('data:')) return url;
+  try{ const d=await api('/v1/media/import',{method:'POST', body:JSON.stringify({url})}); if(d && d.url) return d.url; }catch(e){}
+  return url;
+}
 async function aiChat(messages, opts){
   opts=opts||{}; const g=gemCfg();
+  if(g.engine==='chatgpt'){
+    try{ return await gptChatRun(messages); }
+    catch(gptErr){
+      /* V10.78: làn ChatGPT lỗi -> tự rơi xuống BỂ KEY API (nếu có key khả dụng), giống làn Web */
+      const gm=gemPool();
+      if((gm.keys||[]).some(k=>k && gemKeyUsable(k))){ toast('Đạo diễn ChatGPT lỗi — app tự chuyển xuống bể key Gemini API để hoàn thành lệnh này', 6000); return gemApiRun(messages, !!opts.json); }
+      throw gptErr;
+    }
+  }
   if(g.engine==='gemini-web'){
     try{ return await gemWebRun(messages); }
     catch(webErr){
@@ -898,6 +987,7 @@ function updGemWebVis(){
   const box=document.getElementById('gemWebCfg'); if(!box) return;
   const sel=document.getElementById('gemEngine');
   box.style.display=(sel && sel.value==='gemini-web') ? '' : 'none';
+  const gb=document.getElementById('gptCfgBox'); if(gb) gb.style.display=(sel && sel.value==='chatgpt') ? '' : 'none';
 }
 async function geminiPingOnce(model, key){
   let res;
@@ -911,6 +1001,14 @@ async function geminiPingOnce(model, key){
 }
 async function testGemConn(){
   const lg=$('#gemLog'); const g=gemCfg();
+  if(g.engine==='chatgpt'){
+    if(lg) lg.textContent='Đang gọi thử cầu ChatGPT một câu thật...';
+    try{ const data=await gptChatRun([{role:'user',content:'Trả lời đúng một chữ: OK'}]);
+      const out=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+      if(lg) lg.textContent= out ? ('✅ Cầu ChatGPT trả lời thật — model '+gptCfg().chatModel+', nick trong panel đang chạy ngon.') : '⚠️ Cầu ChatGPT trả lời rỗng — thử lại sau.';
+    }catch(e){ if(lg) lg.textContent='❌ Cầu ChatGPT chưa dùng được: '+String((e&&e.message)||e); }
+    return;
+  }
   if(g.engine==='gemini-web'){
     if(!cfg().key){ if(lg) lg.textContent='Chưa nhập API key cầu Muse (mục Kết nối xưởng) — đường đạo diễn mới chạy qua cầu Muse.'; return; }
     if(lg) lg.textContent='Đang gửi một việc thử lên cầu (đạo diễn chạy ngầm trên cầu, lượt lạnh có thể ~40 giây)...';
@@ -975,7 +1073,7 @@ $$('#tabs button').forEach(b=>b.addEventListener('click',()=>{
   ['control','projects','library','settings'].forEach(v=>$('#view-'+v).classList.toggle('hidden', v!==b.dataset.view));
   if(b.dataset.view==='library') loadLibrary();
   if(b.dataset.view==='projects'){ renderProjects(); if(S.activeId) renderWorkspace(); }
-  if(b.dataset.view==='settings'){ renderAccRoles(); renderFlowCfg(); renderGemCfg(); if(!poolAccounts) loadPoolAccounts(); }
+  if(b.dataset.view==='settings'){ renderAccRoles(); renderFlowCfg(); renderGemCfg(); renderGptCfg(); if(!poolAccounts) loadPoolAccounts(); }
   window.scrollTo({top:0});
   const appEl=document.getElementById('app'); if(appEl && typeof appEl.scrollTo==='function') appEl.scrollTo({top:0});
 }));
@@ -1307,6 +1405,7 @@ async function genImageIntoSlot(proj, slot, prompt, imgs, label){
   try{
     const eng=flowCfg().engImage; slot.engine=eng;
     if(eng==='flow'){ const furl=await flowGenGuarded('image', prompt, imgs, proj.ratio, id=>{ slot.flowTaskId=id; setStage(slot,'gen'); save(); }, 10, proj, null); setStage(slot,'save'); slot.url=await importFlowImage(furl); }
+    else if(eng==='chatgpt'){ setStage(slot,'save'); slot.url=await importGptImage(await gptGenImageRaw(prompt, imgs, proj.ratio)); }
     else { const data=await api('/v1/images/tasks',{method:'POST', body:JSON.stringify({ prompt, model:'muse-image', aspect_ratio:proj.ratio, response_format:'url', images:imgs })}); slot.url=await pollImageSlot(data.id); }
     if(!slot.url) throw new Error('Cầu không trả URL ảnh');
     slot.status='done'; setStage(slot,'done'); save(); try{ renderProductionZone(); }catch(e){} toast('Đã gen xong '+label); return true;
@@ -1396,6 +1495,12 @@ async function startImageTask(proj,seg,fromRetry){
       const furl=await flowGenGuarded('image', kfPrompt, imgs, proj.ratio, id=>{ seg.kf.flowTaskId=id; setStage(seg.kf,'gen'); save(); }, 10, proj, seg);
       setStage(seg.kf,'save'); seg.kf.url=await importFlowImage(furl); seg.kf.status='done'; setStage(seg.kf,'done'); seg.kf.error=''; save(); renderProductionZone();
       toast('Keyframe (Flow) xong: '+seg.title); return;
+    }
+    if(seg.kf.engine==='chatgpt'){
+      seg.kf.status='processing'; setStage(seg.kf,'sent'); save(); renderProductionZone();
+      const gurl=await gptGenImageRaw(kfPrompt, imgs, proj.ratio);
+      setStage(seg.kf,'save'); seg.kf.url=await importGptImage(gurl); seg.kf.status='done'; setStage(seg.kf,'done'); seg.kf.error=''; save(); renderProductionZone();
+      toast('Keyframe (ChatGPT) xong: '+seg.title); return;
     }
     const data=await api('/v1/images/tasks',{method:'POST', body:JSON.stringify({
       prompt:kfPrompt, model:'muse-image', aspect_ratio:proj.ratio,
@@ -1761,6 +1866,7 @@ async function runBoardSheetGen(proj, seg, prompt, imgs){
   if(eng==='flow'){
     return await flowGenGuarded('image', prompt, imgs, proj.ratio, id=>{ seg.board.flowTaskId=id; save(); }, 10, proj, seg);
   }
+  if(eng==='chatgpt'){ return await importGptImage(await gptGenImageRaw(prompt, imgs, proj.ratio)); }
   const data=await api('/v1/images/tasks',{method:'POST', body:JSON.stringify({ prompt:prompt, model:'muse-image', aspect_ratio:proj.ratio, response_format:'url', images:imgs })});
   const tid=data.id||data.task_id; seg.board.taskId=tid; save();
   const t0=Date.now();
@@ -1914,7 +2020,7 @@ function sceneFullHTML(p,s,si){
 /* V10.39 (TD chốt 26/11): ô chọn động cơ/model gen nằm ngay trong tab Xưởng — trên hàng nút thao tác — để xem kịch bản xong là chọn model rồi bấm gen tại chỗ. Giá trị vẫn lưu vào đúng khoá S.settings.flow qua saveFlowCfgAuto (nghe bằng uỷ quyền sự kiện vì thẻ này render theo dự án). */
 function engSelCardHTML(p){ const f=flowCfg(); const sel=(v,c)=> v===c? ' selected' : '';
   return '<div class="card" id="engSelCard"><h3>🎛 Động cơ gen — chọn trước khi bấm tạo</h3>'+
-  '<label class="fl">Gen ảnh (keyframe/storyboard) qua</label><select id="flowEngImage"><option value="muse"'+sel(f.engImage,'muse')+'>Muse (mặc định)</option><option value="flow"'+sel(f.engImage,'flow')+'>Flow — Nano Banana</option></select>'+
+  '<label class="fl">Gen ảnh (keyframe/storyboard) qua</label><select id="flowEngImage"><option value="muse"'+sel(f.engImage,'muse')+'>Muse (mặc định)</option><option value="flow"'+sel(f.engImage,'flow')+'>Flow — Nano Banana</option><option value="chatgpt"'+sel(f.engImage,'chatgpt')+'>ChatGPT — GPT Image</option></select>'+
   '<label class="fl">Gen video qua</label><select id="flowEngVideo"><option value="muse"'+sel(f.engVideo,'muse')+'>Muse (mặc định)</option><option value="flow"'+sel(f.engVideo,'flow')+'>Flow — Omni</option></select>'+
   '<label class="fl">Model video Flow</label><select id="flowVidModel"><option value="omni11"'+sel(f.vidModel,'omni11')+'>Omni 1.1 Flash — đã test chạy được, Google bỏ sau 5/12</option><option value="omni12"'+sel(f.vidModel,'omni12')+'>Omni 1.2 Flash — dùng lâu dài</option></select>'+
   '<p class="muted" style="margin:6px 0 0">Đổi là áp dụng ngay cho các lượt gen tiếp theo. Key và địa chỉ cổng Flow vẫn ở tab Cài đặt.</p></div>'; }
@@ -2006,6 +2112,8 @@ async function ensureAnchor(proj){
     let url='';
     if(flowCfg().engImage==='flow'){
       url=await flowGen('image', prompt, imgs, proj.ratio, null, 10);
+    } else if(flowCfg().engImage==='chatgpt'){
+      url=await importGptImage(await gptGenImageRaw(prompt, imgs, proj.ratio));
     } else {
       const data=await api('/v1/images/tasks',{method:'POST', body:JSON.stringify({ prompt, model:'muse-image', aspect_ratio:proj.ratio, response_format:'url', images:imgs })});
       const tid=data.id||data.task_id; const t0=Date.now();
@@ -2357,7 +2465,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refresh
 window.App = window.App || {}; Object.assign(window.App,{ refreshPwStatus });
 function flashSaved(){ const n=$('#saveNote'); if(n){ n.textContent='Đã lưu ✓'; clearTimeout(flashSaved._t); flashSaved._t=setTimeout(()=>{ n.textContent=''; },1600); } }
 function paintSetSummary(){ const el=$('#setSummary'); if(!el) return; const g=gemCfg(), f=flowCfg();
-  el.textContent='Đạo diễn: '+(g.engine==='muse'?'Muse':(g.engine==='gemini-web'?'Gemini Web · Hydrogen (Pro)':('Gemini · '+g.model)))+' · Ảnh: '+(f.engImage==='flow'?'Flow':'Muse')+' · Video: '+(f.engVideo==='flow'?('Flow '+(f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1')):'Muse'); }
+  el.textContent='Đạo diễn: '+(g.engine==='muse'?'Muse':(g.engine==='gemini-web'?'Gemini Web · Hydrogen (Pro)':(g.engine==='chatgpt'?('ChatGPT · '+gptCfg().chatModel):('Gemini · '+g.model))))+' · Ảnh: '+(f.engImage==='flow'?'Flow':(f.engImage==='chatgpt'?'ChatGPT':'Muse'))+' · Video: '+(f.engVideo==='flow'?('Flow '+(f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1')):'Muse'); }
 $('#cfgUrl').addEventListener('change',()=>{ localStorage.setItem(LS_URL, $('#cfgUrl').value.trim()); flashSaved(); });
 $('#cfgKey').addEventListener('change',()=>{ localStorage.setItem(LS_KEY, $('#cfgKey').value.trim()); flashSaved(); });
 $('#cfgTest').addEventListener('click',async()=>{ logTo('#cfgLog','Đang kiểm tra...'); await ping(); });
@@ -2397,8 +2505,8 @@ async function syncWsClock(){ try{ const d=await api('/v1/server-info'); if(!d |
 function renderCfgStrip(){
   const el=document.getElementById('cfgStrip'); if(!el) return;
   const st=S.settings||{}; const g=st.gemini||{}; const f=st.flow||{};
-  const dirTxt= g.engine==='muse' ? 'Muse' : (g.engine==='gemini-web' ? 'Gemini Web' : 'Gemini');
-  const imgTxt= f.engImage==='flow' ? 'Flow' : 'Muse';
+  const dirTxt= g.engine==='muse' ? 'Muse' : (g.engine==='gemini-web' ? 'Gemini Web' : (g.engine==='chatgpt' ? 'ChatGPT' : 'Gemini'));
+  const imgTxt= f.engImage==='flow' ? 'Flow' : (f.engImage==='chatgpt' ? 'ChatGPT' : 'Muse');
   const vidTxt= f.engVideo==='flow' ? (f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1') : 'Muse';
   el.innerHTML='Đạo diễn: <b>'+dirTxt+'</b> · Ảnh: <b>'+imgTxt+'</b> · Video: <b>'+vidTxt+'</b>'+'<span id="wsClock" style="float:right" title="Thời gian xưởng (cầu Muse) đã chạy kể từ lúc bật — xưởng tự ngủ sau ~120 phút không đụng editor">'+wsClockText()+'</span>';
   const lm=document.getElementById('laneMini');
@@ -2698,6 +2806,17 @@ function setAccRole(k,v){
 }
 Object.assign(window.App,{ setAccRole });
 $('#accRolesLoad').addEventListener('click', loadPoolAccounts);
+function renderGptCfg(){ const c=(S.settings&&S.settings.chatgpt)||{}; const set=__cfgSet;
+  set('gptUrl', c.url||''); set('gptKey', c.key||'');
+  const cm=document.getElementById('gptChatModel'); if(cm) cm.value=c.chatModel||'auto';
+  const im=document.getElementById('gptImgModel'); if(im) im.value=c.imgModel||'gpt-image-2';
+  updGemWebVis(); }
+function saveGptCfgAuto(){ if(!S.settings.chatgpt) S.settings.chatgpt={};
+  const u=$('#gptUrl'); if(u&&__cfgPop.has('gptUrl')) S.settings.chatgpt.url=u.value.trim();
+  const k=$('#gptKey'); if(k&&__cfgPop.has('gptKey')) S.settings.chatgpt.key=k.value.trim();
+  const cm=$('#gptChatModel'); if(cm) S.settings.chatgpt.chatModel=cm.value;
+  const im=$('#gptImgModel'); if(im) S.settings.chatgpt.imgModel=im.value;
+  save(); renderCfgStrip(); flashSaved(); }
 function saveFlowCfgAuto(){ if(!S.settings.flow) S.settings.flow={};
   const __ei=$('#flowEngImage'); if(__ei) S.settings.flow.engImage=__ei.value;
   const __ev=$('#flowEngVideo'); if(__ev) S.settings.flow.engVideo=__ev.value;
@@ -2728,6 +2847,8 @@ const gwkEl=$('#gemWebKey'); if(gwkEl) gwkEl.addEventListener('input', ()=>_svDe
 const gwuEl=$('#gemWebUrl'); if(gwuEl) gwuEl.addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 $('#flowTest').addEventListener('click', testFlowConn);
 /* gemSave đã bỏ — cấu hình Gemini tự lưu qua saveGemCfgAuto */
+['#gptChatModel','#gptImgModel'].forEach(sel=>{ const el=$(sel); if(el) el.addEventListener('change', saveGptCfgAuto); });
+['#gptUrl','#gptKey'].forEach(sel=>{ const el=$(sel); if(el) el.addEventListener('input', ()=>_svDeb(saveGptCfgAuto)); });
 $('#gemTest').addEventListener('click', testGemConn);
 
 /* ============================================================
@@ -4535,7 +4656,7 @@ function fmtPrice(p){ const n=parseInt(String(p||'').replace(/\D/g,''),10); retu
   }));
   ping(true); setInterval(()=>ping(true), 90000);
   renderCfgStrip(); fetchFlowLanes(); syncWsClock(); paintActBar(); enhanceFolds(document); loadPoolAccounts();
-  renderFlowCfg(); renderGemCfg(); /* V10.43: nạp ô cấu hình ngay lúc boot, không chờ mở Cài đặt */
+  renderFlowCfg(); renderGemCfg(); renderGptCfg(); /* V10.43: nạp ô cấu hình ngay lúc boot, không chờ mở Cài đặt */
   // Kho chính là IndexedDB (rộng hơn localStorage rất nhiều): nạp bản mới nhất từ đó rồi vẽ lại
   idbGet().then(txt=>{
     if(!txt){ idbSet(JSON.stringify(S)); return; }
@@ -4546,7 +4667,7 @@ function fmtPrice(p){ const n=parseInt(String(p||'').replace(/\D/g,''),10); retu
       S=s2;
       renderControl(); renderProjects(); if(S.activeId) renderWorkspace();
       sweepFlowStuck(); paintWarmBtn(); renderCfgStrip(); paintActBar(); paintPower();
-      renderFlowCfg(); renderGemCfg(); /* V10.43: nạp lại theo bản IndexedDB (bản chuẩn) */
+      renderFlowCfg(); renderGemCfg(); renderGptCfg(); /* V10.43: nạp lại theo bản IndexedDB (bản chuẩn) */
       S.projects.forEach(p=>p.segments.forEach(s=>{
         if(s.kf.taskId && ['queued','processing'].includes(s.kf.status)) pollTask('image',p.id,s.id);
         if(s.vid.taskId && ['queued','processing'].includes(s.vid.status)) pollTask('video',p.id,s.id);
