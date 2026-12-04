@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.80</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.81</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3251,7 +3251,7 @@ function renderOptions(){
       <span class="secchip">${st.format==='fashion'? (fm.fashMode==='talk'?'Có thoại':'Không thoại') : (st.dialogue?'Có thoại':'Không thoại')}</span></div>
     ${st.format!=='fashion'?`
     <div class="muted" style="margin:2px 0 8px">Mẫu kịch bản gán ngay trên thẻ từng sản phẩm ở mục Sản phẩm phía trên (mỗi SP tối đa 3 mẫu, mỗi mẫu = 1 dự án riêng; SP mới mặc định sẵn mẫu Review sản phẩm).</div>
-    <label class="fl">Set theo dịp — trang phục + bối cảnh ăn theo dịp</label>
+    <label class="fl">Set theo dịp — mặc định chung (từng SP gán riêng được ngay trên thẻ sản phẩm ở mục 2)</label>
     <div class="segbtn">
       ${Object.entries(OCCASIONS).map(([k,v])=>`<button class="${(st.occasion||'thuong')===k?'active':''}" onclick="App.setOccasion('${k}')">${v}</button>`).join('')}
     </div>
@@ -3340,7 +3340,7 @@ function deletePreset(){ const i=parseInt($('#presetSel').value,10); if(isNaN(i)
   S.settings.presets.splice(i,1); save(); renderControl(); }
 
 /* ---------------- Batch products ---------------- */
-function newBatchProduct(){ return { id:uid(), name:'', category:'', desc:'', images:[], tpls:['review'], charId:'' }; } /* V10.64: tpls/charId = gán mẫu + nhân vật riêng cho SP này */
+function newBatchProduct(){ return { id:uid(), name:'', category:'', desc:'', images:[], tpls:['review'], charId:'', occasion:'' }; } /* V10.81: occasion riêng từng SP ('' = theo dịp mặc định chung) */ /* V10.64: tpls/charId = gán mẫu + nhân vật riêng cho SP này */
 function batchTotals(){ const n=S.batch.filter(b=>b.name.trim()).length; return { products:n, videos:n*S.settings.versions }; }
 function renderBatch(){
   const z=$('#batchSlot'); if(!z) return; const t=batchTotals(); const st=S.settings;
@@ -3379,6 +3379,11 @@ function renderBatch(){
         <option value="" ${!b.charId?'selected':''}>Mặc định — nhân vật đang chọn ở mục Nhân vật</option>
         ${(S.settings.charLib||[]).map(c=>`<option value="${c.id}" ${b.charId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
       </select>
+      ${st.format==='fashion'? '' : `<label class="fl">Set theo dịp cho SP này — trang phục + bối cảnh ăn theo dịp</label>
+      <select onchange="App.batchSetOccasion('${b.id}',this.value)" style="width:100%">
+        <option value="" ${!b.occasion?'selected':''}>Mặc định — theo dịp đang chọn ở mục Kịch bản & giọng</option>
+        ${Object.entries(OCCASIONS).map(([k,v])=>`<option value="${k}" ${b.occasion===k?'selected':''}>${v}</option>`).join('')}
+      </select>`}
     </div>`).join('')}
     <div class="btnrow" style="margin-top:0"><button class="btn" onclick="App.addBatch()">＋ Thêm sản phẩm</button></div>
   </div>`;
@@ -3390,7 +3395,9 @@ function addBatch(){ S.batch.push(newBatchProduct()); save(); renderBatch(); }
 /* V10.64: gán mẫu + nhân vật ngay trên thẻ sản phẩm (tab Điều khiển) */
 function batchSetTpl(id, tpl){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.tpls=b.tpls||[]; const i=b.tpls.indexOf(tpl); if(i>=0) b.tpls.splice(i,1); else { if(b.tpls.length>=3){ toast('Mỗi sản phẩm tối đa 3 mẫu — bỏ bớt 1 mẫu trước'); return; } b.tpls.push(tpl); } save(); renderBatch(); }
 function batchSetChar(id, cid){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.charId=cid||''; save(); toast(b.charId? 'Đã gán nhân vật riêng cho sản phẩm này' : 'Đã bỏ gán nhân vật riêng — dùng nhân vật mặc định'); }
-Object.assign(window.App,{ batchSetTpl, batchSetChar });
+/* V10.81: gán dịp riêng cho từng SP ngay trên thẻ */
+function batchSetOccasion(id, v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.occasion=v||''; save(); toast(b.occasion? ('Đã gán dịp riêng cho SP này: '+(OCCASIONS[b.occasion]||b.occasion)) : 'Đã bỏ gán dịp riêng — dùng dịp mặc định chung'); }
+Object.assign(window.App,{ batchSetTpl, batchSetChar, batchSetOccasion });
 
 function delBatch(id){ S.batch=S.batch.filter(x=>x.id!==id); save(); renderBatch(); }
 async function addBatchImgs(id,input){ const b=S.batch.find(x=>x.id===id); if(!b) return;
@@ -3607,9 +3614,7 @@ async function genScriptV2(prod, st, onStage){
     scenes.push({ purpose:String(s.purpose||('Cảnh '+(i+1))), hookFormula:hookOf(s.purpose), scene_script:String(s.scene_script||''), dialogue:String(s.dialogue||''), end_state:String(s.end_state||''), prev_end_state:prevEnd, ugc:String(s.ugc||''), kf_prompt:'', sb_prompt:'', vid_prompt:'' });
     prevEnd=String(s.end_state||'');
   }
-  /* V10.39: CHỐT CHẶN THOẠI trước lệnh B — lệnh B dùng kịch bản đã qua chốt. */
-  if(onStage) onStage('gate');
-  await gateDialogueScenes(scenes, st, prod);
+  /* V10.81 (TD chốt 03/12): BỎ HẲN cổng thoại tự động — không đếm, không sửa; thoại từ lệnh A đi thẳng vào lệnh B. */
   /* Lệnh 2: viết prompt cho các cảnh vừa chốt — lỗi lệnh này KHÔNG làm mất kịch bản */
   /* V10.44: đếm prompt theo ĐÚNG chế độ — board bắt buộc sb_prompt+vid_prompt, kf bắt buộc kf_prompt+vid_prompt; thiếu thì gọi lệnh B thêm 1 vòng, chỉ điền vào ô còn trống. */
   const boardMode=(st.boardMode||'board')!=='kf';
@@ -3771,7 +3776,7 @@ async function fashionRepairDialogue(prod, st, sc, idx, total, fixOccasion){
   return (o && typeof o.dialogue==='string' && o.dialogue.trim())? o.dialogue : null;
 }
 async function fashionGateTalk(scenes, st, prod){
-  await gateDialogueScenes(scenes, st, prod);
+  /* V10.81: cổng đếm từ đã bỏ — ở đây chỉ còn luật thời trang riêng (cấm nhắc size + câu dịp mặc). */
   const needOccIdx = scenes.some(sc=> FASHION_OCCASION_RE.test(sc.dialogue||''))? -1 : scenes.length-1;
   let flagged=0;
   for(let i=0;i<scenes.length;i++){
@@ -4000,7 +4005,6 @@ function fashionBlocksOk(kf, vid, mode){
 async function genScriptFashion(prod, st, onStage){
   const mode=fashionModeOf(st);
   const a=await fashionCallA(prod, st);
-  if(onStage) onStage('gate');
   if(!a || !Array.isArray(a.scenes) || !a.scenes.length) return null;
   const scenes=[]; let smix68=null;
   if(mode==='talk'){
@@ -4186,8 +4190,9 @@ async function produceJob(job){
   const st=S.settings; const prod=S.batch.find(b=>b.id===job.productId);
   if(!prod){ job.status='failed'; job.step='Sản phẩm đã bị xoá'; return; }
   job.status='running'; job.step='Đang soạn kịch bản'; renderMonitor();
-  const proj=createAutoProject(prod, st, job.version); job.projId=proj.id; save();
-  await scriptIntoProject(proj, prod, st);
+  const stJ = prod.occasion? Object.assign({}, st, { occasion: prod.occasion }) : st; /* V10.81 */
+  const proj=createAutoProject(prod, stJ, job.version); job.projId=proj.id; save();
+  await scriptIntoProject(proj, prod, stJ);
   save(); if(batchStop){ job.status='stopped'; return; }
   const anchorDirectJ=(proj.fmtKind==='fashion'||proj.boardMode!=='board')&&(proj.charMode||'review')!=='none'; /* V10.47 */
   job.step= (proj.boardMode==='board'&&proj.fmtKind!=='fashion')? 'Đang tạo storyboard' : anchorDirectJ? 'Đang tạo ảnh chuẩn' : 'Đang tạo keyframe'; renderMonitor();
@@ -4363,7 +4368,7 @@ async function createScripts(){
         const selP=(prod.tpls&&prod.tpls.length)? prod.tpls : ['review']; const multiT=selP.length>1;
         const jobsP = multiT? selP.map(t=>({tpl:t, ver:1})) : selP.flatMap(t=>{ const a=[]; for(let v=1; v<=st.versions; v++) a.push({tpl:t, ver:v}); return a; });
         for(const jf of jobsP){
-          const stP=Object.assign({}, st, { template:jf.tpl, versions: multiT? selP.length : st.versions, tplName: multiT? TEMPLATES[jf.tpl] : '', siblingTpls: jobsP.length>1? selP.map(t=>TEMPLATES[t]) : null, siblingSelf: TEMPLATES[jf.tpl], activeChar: prod.charId||st.activeChar });
+          const stP=Object.assign({}, st, { template:jf.tpl, versions: multiT? selP.length : st.versions, tplName: multiT? TEMPLATES[jf.tpl] : '', siblingTpls: jobsP.length>1? selP.map(t=>TEMPLATES[t]) : null, siblingSelf: TEMPLATES[jf.tpl], activeChar: prod.charId||st.activeChar, occasion: prod.occasion||st.occasion||'thuong' }); /* V10.81: dịp riêng của SP thắng dịp mặc định chung */
           units.push({prod, stP, ver:jf.ver});
         }
       }
