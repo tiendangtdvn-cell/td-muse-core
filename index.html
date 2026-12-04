@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.83</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.84</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -933,36 +933,40 @@ async function gptChatRun(messages){
     }
   }
   if(!msgs.length) throw new Error('ChatGPT: không có nội dung để gửi');
-  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 300000);
-  let res;
-  try{ res=await fetch(c.url+'/v1/chat/completions',{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:JSON.stringify({ model:c.chatModel, stream:true, messages:msgs }), signal:ctl.signal }); }
-  catch(e){ clearTimeout(to); const er=new Error('Không gọi được cầu ChatGPT: '+String((e&&e.message)||e).slice(0,140)+' — kiểm tra xưởng đã bật chưa'); er.netErr=true; throw er; }
-  if(!res.ok){ clearTimeout(to); const data=await res.json().catch(()=>null); throw new Error('Cầu ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160)); }
-  /* V10.82: đọc STREAM (SSE) — chữ chảy liên tục nên iOS/Cloudflare không cắt kết nối im lâu nữa */
-  let out='';
-  try{
-    const ct=(res.headers&&res.headers.get)? String(res.headers.get('content-type')||'') : '';
-    if(res.body && typeof res.body.getReader==='function' && !/application\/json/.test(ct)){
-      const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', doneAll=false;
-      while(!doneAll){
-        const r=await reader.read(); if(r.done) break;
-        buf+=dec.decode(r.value, { stream:true });
-        let nl; while((nl=buf.indexOf('\n'))>=0){ const line=buf.slice(0,nl).trim(); buf=buf.slice(nl+1);
-          if(!line.startsWith('data:')) continue;
-          const payload=line.slice(5).trim();
-          if(payload==='[DONE]'){ doneAll=true; break; }
-          try{ const j=JSON.parse(payload); const d=j.choices&&j.choices[0]&&j.choices[0].delta; if(d&&d.content) out+=d.content; }catch(e){}
-        }
-      }
-    } else {
-      const data=await res.json().catch(()=>null);
-      out=(data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
-    }
-  }catch(e){ const er=new Error('Cầu ChatGPT đứt giữa dòng trả lời: '+String((e&&e.message)||e).slice(0,120)); er.netErr=true; throw er; }
-  finally{ clearTimeout(to); }
-  if(!out) throw new Error('Cầu ChatGPT trả lời rỗng');
-  window.__lastGemModel='ChatGPT · '+c.chatModel+' (cầu chatgpt)';
-  return { choices:[{ message:{ content: out } }] };
+  return gptTaskRun(msgs, c);
+}
+/* V10.84 (TD chốt 04/12): lệnh đạo diễn ChatGPT đi qua VIỆC trên cầu Muse (task + poll) như làn Gemini Web —
+   cầu giữ lệnh và tự gọi cầu ChatGPT phía máy chủ; app chỉ poll kết quả. Đóng/tải lại app giữa chuỗi thì
+   mở lại vẫn nhận được kết quả của việc cũ (mã việc lưu theo nội dung lệnh trong td_gpt_pending),
+   KHÔNG phát sinh lệnh ChatGPT mới. */
+function __gptGet(k){ try{ const m=JSON.parse(localStorage.getItem('td_gpt_pending')||'{}'); const e=m[k]; if(e && (Date.now()-e.ts)<6*3600*1000) return e.id||''; }catch(e){} return ''; }
+function __gptSet(k,id){ try{ const m=JSON.parse(localStorage.getItem('td_gpt_pending')||'{}'); m[k]={ id, ts:Date.now() }; const ks=Object.keys(m); if(ks.length>20) delete m[ks[0]]; localStorage.setItem('td_gpt_pending', JSON.stringify(m)); }catch(e){} }
+function __gptDel(k){ try{ const m=JSON.parse(localStorage.getItem('td_gpt_pending')||'{}'); delete m[k]; localStorage.setItem('td_gpt_pending', JSON.stringify(m)); }catch(e){} }
+async function gptTaskRun(msgs, c){
+  const key='gpt:'+__dirKey(msgs);
+  let id=__gptGet(key);
+  if(!id){
+    let t=null;
+    try{ t=await api('/v1/director/tasks',{ method:'POST', body:JSON.stringify({ provider:'chatgpt', model:c.chatModel, messages:msgs }) }); }
+    catch(e){ const te=__transportErr('Không gửi được việc ChatGPT lên cầu Muse: '+String((e&&e.message)||e).slice(0,140)); if(isNetErr(e)) te.netErr=true; throw te; }
+    id=t && t.id;
+    if(!id) throw __transportErr('Cầu Muse không nhận việc ChatGPT (không trả mã việc) — kiểm tra xưởng đã bật chưa');
+    __gptSet(key, id);
+  }
+  const deadline=Date.now()+20*60*1000;
+  let miss=0;
+  for(;;){
+    await gemSleep(4000);
+    let st=null;
+    try{ st=await api('/v1/director/tasks/'+id); miss=0; }
+    catch(e){ const m=String((e&&e.message)||e);
+      if(/404|not found/i.test(m)){ miss++;
+        if(miss>=3){ __gptDel(key); throw __transportErr('Việc ChatGPT đã mất trên cầu (cầu có thể vừa khởi động lại) — bấm lại thao tác để tạo việc mới'); } }
+      st=null; }
+    if(st && st.status==='completed'){ __gptDel(key); window.__lastGemModel='ChatGPT · '+c.chatModel+' (việc trên cầu Muse)'; return st.result; }
+    if(st && st.status==='failed'){ __gptDel(key); throw __transportErr('Đạo diễn ChatGPT lỗi: '+String(st.error||'không rõ').slice(0,160)+' — bấm lại thao tác để tạo việc mới'); }
+    if(Date.now()>deadline) throw __transportErr('Đạo diễn ChatGPT chạy quá 20 phút chưa xong — việc vẫn nằm trên cầu; mở lại dự án bấm tạo kịch bản để nhận kết quả, không tốn lệnh mới');
+  }
 }
 async function gptGenImageRaw(prompt, imgs, ratio){
   const c=gptCfg();
@@ -1191,13 +1195,13 @@ function renderProjects(){
       <input type="file" id="importFile" accept="application/json" class="hiddenfile" onchange="App.importJSON(this)">
     </div></div>` +
     bulkBarHTML() +
-    (S.projects.length? '' : '<div class="card"><p class="muted">Chưa có dự án nào. Tạo hàng loạt ở tab Điều khiển (nút TẠO KỊCH BẢN), hoặc bấm “＋ Dự án mới” ở trên để làm 1 video lẻ.</p></div>') +
+    (S.projects.length? '' : '<div class="card"><p class="muted">Chưa có dự án nào. Tạo dự án ở tab Điều khiển (nút TẠO DỰ ÁN) rồi bấm “✍ Tạo kịch bản” ngay trên thẻ dự án, hoặc bấm “＋ Dự án mới” ở trên để làm 1 video lẻ.</p></div>') +
     S.projects.map(p=>{ const [cls,label]=projStatus(p); const thumb=p.refsProd[0]||p.segments.find(s=>s.kf.url)?.kf.url||'';
       return `<div class="card proj" onclick="App.openProject('${p.id}')"><label style="display:flex;align-items:flex-start;padding-right:6px" onclick="event.stopPropagation()"><input type="checkbox" style="width:20px;height:20px" ${bulkSel[p.id]?'checked':''} onchange="App.bulkToggle('${p.id}',this.checked)"></label>
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}</div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div><button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : ''}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -3409,7 +3413,7 @@ function renderBatch(){
       <div class="switchrow"><span style="flex:1; font-weight:700">Thêm sản phẩm vào dạng này</span>
         <span class="switch"><input type="checkbox" onchange="App.setFmtBool('useProducts',this.checked)"><i></i></span></div>
     </div>`;
-    const rb0=$('#runBar'); if(rb0) rb0.innerHTML=`<button class="goldbtn" id="scriptBtn" onclick="App.createScripts()" ${(batchRunning||scriptRunning)?'disabled':''}>${scriptRunning? 'ĐANG TẠO KỊCH BẢN...' : 'TẠO KỊCH BẢN'}</button>`;
+    const rb0=$('#runBar'); if(rb0) rb0.innerHTML=`<button class="goldbtn" id="scriptBtn" onclick="App.createProjectsOnly()" ${(batchRunning||scriptRunning)?'disabled':''}>${scriptRunning? 'ĐANG TẠO KỊCH BẢN Ở XƯỞNG…' : 'TẠO DỰ ÁN'}</button>`;
     return;
   }
   z.innerHTML=`<div class="card">
@@ -3447,7 +3451,7 @@ function renderBatch(){
     </div>`).join('')}
     <div class="btnrow" style="margin-top:0"><button class="btn" onclick="App.addBatch()">＋ Thêm sản phẩm</button></div>
   </div>`;
-  const rb=$('#runBar'); if(rb) rb.innerHTML=`<button class="goldbtn" id="scriptBtn" onclick="App.createScripts()" ${(batchRunning||scriptRunning)?'disabled':''}>${scriptRunning? 'ĐANG TẠO KỊCH BẢN...' : 'TẠO KỊCH BẢN'}</button>`;
+  const rb=$('#runBar'); if(rb) rb.innerHTML=`<button class="goldbtn" id="scriptBtn" onclick="App.createProjectsOnly()" ${(batchRunning||scriptRunning)?'disabled':''}>${scriptRunning? 'ĐANG TẠO KỊCH BẢN Ở XƯỞNG…' : 'TẠO DỰ ÁN'}</button>`;
 }
 function setBatch(id,k,v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b[k]=v; save();
  }
@@ -4415,52 +4419,77 @@ async function runDirChains(unitFns){
   const n=Math.max(1, Math.min(DIR_CHAIN_MAX, unitFns.length));
   await Promise.all(Array.from({length:n}, ()=>worker()));
 }
-async function createScripts(){
+/* V10.84 (TD chốt 04/12): TẠO DỰ ÁN ở tab Điều khiển — CHỈ tạo thẻ dự án, KHÔNG gọi đạo diễn.
+   Mỗi dự án lưu scriptCtx (mẫu/dịp/giá/nhân vật/sibling) đúng như stP của đường cũ, để nút
+   "✍ Tạo kịch bản" trên thẻ ở tab Xưởng chạy chuỗi đạo diễn y hệt trước đây. */
+function stampScriptCtx(proj, stP, tpl, price){
+  proj.template=tpl; proj.price=price||'';
+  proj.scriptCtx={ template:tpl, tplName:stP.tplName||'', versions:stP.versions, siblingTpls:stP.siblingTpls||null, siblingSelf:stP.siblingSelf||'', activeChar:stP.activeChar, occasion:stP.occasion||'thuong', price:price||'' };
+}
+async function createProjectsOnly(){
   if(scriptRunning || batchRunning) return;
   const st=S.settings;
-  if(!cfg().url){ toast('Chưa cấu hình địa chỉ Worker (tab Cài đặt)'); return; }
   const needsProd=(st.format==='review'||st.format==='pov');
   const prods=S.batch.filter(b=>b.name.trim());
   const useProds = prods.length>0 && (needsProd || !!curFmt().useProducts);
   if(needsProd && !prods.length){ toast('Thêm ít nhất 1 sản phẩm trước'); return; }
-  scriptRunning=true; renderBatch(); uiTaskStart('scripts','Điều khiển','Đang tạo kịch bản bằng AI...');
-  let made=0; let firstId=null; let fallbackUsed=false;
-  const units=[];
-  try{
-    if(useProds){
-      for(const prod of prods){
-        /* V10.64: SP có gán mẫu riêng (prod.tpls) thì dùng đúng bộ mẫu đó; không gán thì dùng lựa chọn chung như cũ. Nhân vật riêng (prod.charId) đi vào stP.activeChar. */
-        const selP=(prod.tpls&&prod.tpls.length)? prod.tpls : ['review']; const multiT=selP.length>1;
-        const jobsP = multiT? selP.map(t=>({tpl:t, ver:1})) : selP.flatMap(t=>{ const a=[]; for(let v=1; v<=st.versions; v++) a.push({tpl:t, ver:v}); return a; });
-        for(const jf of jobsP){
-          const stP=Object.assign({}, st, { template:jf.tpl, versions: multiT? selP.length : st.versions, tplName: multiT? TEMPLATES[jf.tpl] : '', siblingTpls: jobsP.length>1? selP.map(t=>TEMPLATES[t]) : null, siblingSelf: TEMPLATES[jf.tpl], activeChar: prod.charId||st.activeChar, occasion: prod.occasion||st.occasion||'thuong', price: prod.price||'' }); /* V10.83: giá của SP đi vào stP cho luật thang giá */ /* V10.81: dịp riêng của SP thắng dịp mặc định chung */
-          units.push({prod, stP, ver:jf.ver});
-        }
+  let made=0;
+  if(useProds){
+    for(const prod of prods){
+      const selP=(prod.tpls&&prod.tpls.length)? prod.tpls : ['review']; const multiT=selP.length>1;
+      const jobsP = multiT? selP.map(t=>({tpl:t, ver:1})) : selP.flatMap(t=>{ const a=[]; for(let v=1; v<=st.versions; v++) a.push({tpl:t, ver:v}); return a; });
+      for(const jf of jobsP){
+        const stP=Object.assign({}, st, { template:jf.tpl, versions: multiT? selP.length : st.versions, tplName: multiT? TEMPLATES[jf.tpl] : '', siblingTpls: jobsP.length>1? selP.map(t=>TEMPLATES[t]) : null, siblingSelf: TEMPLATES[jf.tpl], activeChar: prod.charId||st.activeChar, occasion: prod.occasion||st.occasion||'thuong', price: prod.price||'' });
+        const proj=createAutoProject(prod, stP, jf.ver);
+        stampScriptCtx(proj, stP, jf.tpl, prod.price||'');
+        made++;
       }
-    } else {
-      units.push({pseudo:true});
     }
-    await runDirChains(units.map((u,ui)=>async()=>{
-      if(u.pseudo){
-        const subj=ideaSubject(st);
-        const pseudo={ name:subj, desc:fmtPromptText(st), note:'', images:[] };
-        const proj=createAutoProject(pseudo, st, 1);
-        if(!firstId) firstId=proj.id;
-        proj.name=((FORMATS[st.format]||{}).name||st.format)+' — '+subj;
-        try{ if(!(await scriptIntoProject(proj, pseudo, st))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
-        made=1; save(); renderProjects();
-        return;
-      }
-      const proj=createAutoProject(u.prod, u.stP, u.ver);
-      if(ui===0) firstId=proj.id;
-      try{ if(!(await scriptIntoProject(proj, u.prod, u.stP))) fallbackUsed=true; }catch(e){ fallbackUsed=true; }
-      made++; save(); renderProjects();
-    }));
-  } finally { scriptRunning=false; uiTaskDone('scripts'); save(); renderBatch(); renderProjects(); }
-  if(fallbackUsed) toast('AI lỗi ở vài dự án nên đã dùng kịch bản mẫu'+(lastAiError? ' — lỗi: '+lastAiError.slice(0,140) : '')+' — mở dự án kiểm tra lại nhé', 6000);
-  if(made){ toast('Đã tạo '+made+' dự án có kịch bản — mở dự án để sản xuất'); gotoView('projects'); if(firstId) openProject(firstId); }
+  } else {
+    const subj=ideaSubject(st);
+    const pseudo={ name:subj, desc:fmtPromptText(st), note:'', images:[] };
+    const proj=createAutoProject(pseudo, st, 1);
+    proj.name=((FORMATS[st.format]||{}).name||st.format)+' — '+subj;
+    stampScriptCtx(proj, Object.assign({}, st, { tplName:'', siblingTpls:null, siblingSelf:TEMPLATES[st.template]||'' }), st.template, '');
+    made=1;
+  }
+  save(); renderProjects(); renderBatch();
+  if(made){ toast('Đã tạo '+made+' dự án — bấm nút "✍ Tạo kịch bản" trên từng thẻ ở tab Xưởng để viết kịch bản (chạy song song tối đa 3 dự án)'); gotoView('projects'); }
 }
-Object.assign(window.App,{ createScripts });
+/* V10.84: hàng đợi tạo kịch bản THEO TỪNG DỰ ÁN — bấm nhiều thẻ liên tiếp thì tối đa DIR_CHAIN_MAX chuỗi chạy cùng lúc, phần còn lại xếp hàng chờ. */
+const scriptQueue=[]; let scriptActive=0; const liveChains=new Set();
+function syncScriptRunning(){
+  const r = scriptActive>0 || scriptQueue.length>0;
+  if(r!==scriptRunning){ scriptRunning=r; try{ renderBatch(); }catch(e){} }
+}
+function scriptStFor(p){
+  const ctx=p.scriptCtx||{};
+  return Object.assign({}, S.settings, ctx, { template:(p.template||ctx.template||S.settings.template), scenes:(p.segments&&p.segments.length)||S.settings.scenes, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, occasion:p.occasion||ctx.occasion||S.settings.occasion||'thuong', price:((p.price!==undefined&&p.price!==null&&p.price!=='')? p.price : (ctx.price||'')), noPrice: !!p.noPrice });
+}
+function scriptProdFor(p){ return { name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'', price:p.price||'' }; }
+async function makeScript(id){
+  const p=S.projects.find(x=>x.id===id); if(!p || liveChains.has(p.id) || scriptQueue.includes(p.id)) return;
+  p.scriptBusy=true; p.scriptQueued=true; save(); renderProjects();
+  scriptQueue.push(p.id); scriptPump();
+}
+function scriptPump(){
+  syncScriptRunning();
+  while(scriptActive<DIR_CHAIN_MAX && scriptQueue.length){
+    const id=scriptQueue.shift(); const p=S.projects.find(x=>x.id===id);
+    if(!p){ continue; }
+    p.scriptQueued=false; scriptActive++; liveChains.add(p.id); syncScriptRunning();
+    (async()=>{ try{ await scriptIntoProject(p, scriptProdFor(p), scriptStFor(p)); }catch(e){ toast('Đạo diễn lỗi ở dự án "'+String(p.name||'').slice(0,40)+'": '+String((e&&e.message)||e).slice(0,140), 7000); }
+      finally{ p.scriptBusy=false; liveChains.delete(p.id); scriptActive--; save(); renderProjects(); scriptPump(); } })();
+  }
+}
+/* V10.84: mở lại app -> các chuỗi đang dang dở (scriptBusy còn lưu, chưa có kịch bản) tự vào hàng đợi chạy tiếp;
+   lệnh nào đã gửi lên cầu thì nhận tiếp kết quả việc cũ qua td_gpt_pending, không gửi lại lệnh mới. */
+function resumeScriptChains(){
+  (S.projects||[]).forEach(p=>{ if(p && p.scriptBusy && !projHasScript(p) && !liveChains.has(p.id) && !scriptQueue.includes(p.id)){ p.scriptQueued=true; scriptQueue.push(p.id); } });
+  if(scriptQueue.length){ save(); renderProjects(); scriptPump(); }
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) resumeScriptChains(); });
+Object.assign(window.App,{ createProjectsOnly, makeScript });
 
 async function stopAll(){
   batchStop=true;
@@ -4780,7 +4809,7 @@ function fmtPrice(p){ const n=parseInt(String(p||'').replace(/\D/g,''),10); retu
   const __ck=$('#cfgKey'); if(__ck) __ck.value=localStorage.getItem(LS_KEY)||'';
   renderProjects(); if(S.activeId) renderWorkspace();
   // Resume polling for tasks that were running when the app was closed
-  sweepFlowStuck(); paintWarmBtn();
+  sweepFlowStuck(); paintWarmBtn(); resumeScriptChains();
   S.projects.forEach(p=>p.segments.forEach(s=>{
     if(s.kf.taskId && ['queued','processing'].includes(s.kf.status)) pollTask('image',p.id,s.id);
     if(s.vid.taskId && ['queued','processing'].includes(s.vid.status)) pollTask('video',p.id,s.id);
@@ -4797,7 +4826,7 @@ function fmtPrice(p){ const n=parseInt(String(p||'').replace(/\D/g,''),10); retu
       if(!Array.isArray(s2.jobs)) s2.jobs=[];
       S=s2;
       renderControl(); renderProjects(); if(S.activeId) renderWorkspace();
-      sweepFlowStuck(); paintWarmBtn(); renderCfgStrip(); paintActBar(); paintPower();
+      sweepFlowStuck(); paintWarmBtn(); resumeScriptChains(); renderCfgStrip(); paintActBar(); paintPower();
       renderFlowCfg(); renderGemCfg(); renderGptCfg(); /* V10.43: nạp lại theo bản IndexedDB (bản chuẩn) */
       S.projects.forEach(p=>p.segments.forEach(s=>{
         if(s.kf.taskId && ['queued','processing'].includes(s.kf.status)) pollTask('image',p.id,s.id);
