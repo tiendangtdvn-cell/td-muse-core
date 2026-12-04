@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.81</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.82</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -935,15 +935,34 @@ async function gptChatRun(messages){
   if(!msgs.length) throw new Error('ChatGPT: không có nội dung để gửi');
   const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 300000);
   let res;
-  try{ res=await fetch(c.url+'/v1/chat/completions',{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:JSON.stringify({ model:c.chatModel, stream:false, messages:msgs }), signal:ctl.signal }); }
-  catch(e){ const er=new Error('Không gọi được cầu ChatGPT: '+String((e&&e.message)||e).slice(0,140)+' — kiểm tra xưởng đã bật chưa'); er.netErr=true; throw er; }
+  try{ res=await fetch(c.url+'/v1/chat/completions',{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:JSON.stringify({ model:c.chatModel, stream:true, messages:msgs }), signal:ctl.signal }); }
+  catch(e){ clearTimeout(to); const er=new Error('Không gọi được cầu ChatGPT: '+String((e&&e.message)||e).slice(0,140)+' — kiểm tra xưởng đã bật chưa'); er.netErr=true; throw er; }
+  if(!res.ok){ clearTimeout(to); const data=await res.json().catch(()=>null); throw new Error('Cầu ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160)); }
+  /* V10.82: đọc STREAM (SSE) — chữ chảy liên tục nên iOS/Cloudflare không cắt kết nối im lâu nữa */
+  let out='';
+  try{
+    const ct=(res.headers&&res.headers.get)? String(res.headers.get('content-type')||'') : '';
+    if(res.body && typeof res.body.getReader==='function' && !/application\/json/.test(ct)){
+      const reader=res.body.getReader(); const dec=new TextDecoder(); let buf='', doneAll=false;
+      while(!doneAll){
+        const r=await reader.read(); if(r.done) break;
+        buf+=dec.decode(r.value, { stream:true });
+        let nl; while((nl=buf.indexOf('\n'))>=0){ const line=buf.slice(0,nl).trim(); buf=buf.slice(nl+1);
+          if(!line.startsWith('data:')) continue;
+          const payload=line.slice(5).trim();
+          if(payload==='[DONE]'){ doneAll=true; break; }
+          try{ const j=JSON.parse(payload); const d=j.choices&&j.choices[0]&&j.choices[0].delta; if(d&&d.content) out+=d.content; }catch(e){}
+        }
+      }
+    } else {
+      const data=await res.json().catch(()=>null);
+      out=(data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+    }
+  }catch(e){ const er=new Error('Cầu ChatGPT đứt giữa dòng trả lời: '+String((e&&e.message)||e).slice(0,120)); er.netErr=true; throw er; }
   finally{ clearTimeout(to); }
-  const data=await res.json().catch(()=>null);
-  if(!res.ok) throw new Error('Cầu ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160));
-  const out=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
   if(!out) throw new Error('Cầu ChatGPT trả lời rỗng');
   window.__lastGemModel='ChatGPT · '+c.chatModel+' (cầu chatgpt)';
-  return data;
+  return { choices:[{ message:{ content: out } }] };
 }
 async function gptGenImageRaw(prompt, imgs, ratio){
   const c=gptCfg();
@@ -960,17 +979,25 @@ async function gptGenImageRaw(prompt, imgs, ratio){
   const hasRefs=refs.length>0;
   const body={ model:c.imgModel, prompt, size, response_format:'url', n:1 };
   if(hasRefs) body.images=refs;
-  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 600000);
-  let res;
-  try{ res=await fetch(c.url+(hasRefs?'/v1/images/edits':'/v1/images/generations'),{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:JSON.stringify(body), signal:ctl.signal }); }
-  catch(e){ throw new Error('Không gọi được cầu ChatGPT (gen ảnh): '+String((e&&e.message)||e).slice(0,140)+' — kiểm tra xưởng đã bật chưa'); }
-  finally{ clearTimeout(to); }
-  const data=await res.json().catch(()=>null);
-  if(!res.ok) throw new Error('Gen ảnh ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160));
-  const d0=data&&data.data&&data.data[0];
-  if(d0&&d0.url) return d0.url;
-  if(d0&&d0.b64_json) return 'data:image/png;base64,'+d0.b64_json;
-  throw new Error('Cầu ChatGPT không trả ảnh');
+  /* V10.82: gen ảnh chờ im 30-40s cũng bị iOS/Cloudflare cắt kết nối như lệnh chat — đứt mạng thì tự thử lại tối đa 2 lần */
+  const endpoint=c.url+(hasRefs?'/v1/images/edits':'/v1/images/generations');
+  const payload=JSON.stringify(body);
+  let lastErr=null;
+  for(let att=0; att<3; att++){
+    if(att>0){ toast('Đứt mạng giữa chừng — đang thử lại gen ảnh ChatGPT (lần '+att+'/2)'); await waitUntilVisible(); await gemSleep(1500); }
+    const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(), 600000);
+    let res;
+    try{ res=await fetch(endpoint,{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+c.key }, body:payload, signal:ctl.signal }); }
+    catch(e){ clearTimeout(to); lastErr=e; if(isNetErr(e)) continue; throw e; }
+    clearTimeout(to);
+    const data=await res.json().catch(()=>null);
+    if(!res.ok) throw new Error('Gen ảnh ChatGPT lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,160));
+    const d0=data&&data.data&&data.data[0];
+    if(d0&&d0.url) return d0.url;
+    if(d0&&d0.b64_json) return 'data:image/png;base64,'+d0.b64_json;
+    throw new Error('Cầu ChatGPT không trả ảnh');
+  }
+  throw new Error('Không gọi được cầu ChatGPT (gen ảnh): '+String((lastErr&&lastErr.message)||lastErr).slice(0,140)+' — kiểm tra xưởng đã bật chưa');
 }
 async function importGptImage(url){
   if(!url || typeof url!=='string' || url.startsWith('data:')) return url;
@@ -1139,6 +1166,18 @@ function dirStageBadge(p){ const ss=p&&p.scriptStage; if(!ss||!ss.phase) return 
   const map={ A:'✍️ Đạo diễn: lệnh A — viết kịch bản…', gate:'🔢 Đạo diễn: chốt thoại…', B:'🎬 Đạo diễn: lệnh B — viết prompt…', B1:'🎬 Đạo diễn: lệnh B1 — viết prompt ảnh…', B2:'🎬 Đạo diễn: lệnh B2 — viết prompt video…', failed:'⚠️ Đạo diễn lỗi — mở dự án soạn lại' };
   const t=map[ss.phase]; if(!t) return '';
   return '<div style="margin-top:4px;color:'+(ss.phase==='failed'?'#e5534b':'#2f7de1')+';font-weight:600">'+t+'</div>'; }
+/* V10.82: nhãn sức khoẻ dự án trên thẻ ở tab Xưởng — chưa kịch bản / thiếu prompt thấy ngay */
+function projHealthBadge(p){
+  if(!projHasScript(p)) return '<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">⚠ Chưa có kịch bản</span></div>';
+  const segs=p.segments||[]; let missing=0;
+  for(const s of segs){
+    if(!(s.promptVid||'').trim()){ missing++; continue; }
+    if(p.fmtKind!=='fashion' && p.boardMode==='board' && !(s.promptSb||'').trim()){ missing++; continue; }
+    if(p.fmtKind!=='fashion' && p.boardMode!=='board' && !(s.promptKf||'').trim()){ missing++; continue; }
+  }
+  if(missing>0 || p.promptsPending) return '<div style="margin-top:4px"><span class="badge" style="background:#5b4a1f;color:#ffd97a">⚠ Thiếu prompt'+(missing>0? ' — '+missing+'/'+segs.length+' cảnh chưa có' : '')+'</span></div>';
+  return '<div style="margin-top:4px"><span class="badge" style="background:#1f4030;color:#7be2a8">✓ Đủ kịch bản + prompt</span></div>';
+}
 function renderProjects(){
   const _sv=_svPos();
   const el=$('#projectList'); const ws=$('#workspace');
@@ -1157,7 +1196,7 @@ function renderProjects(){
       return `<div class="card proj" onclick="App.openProject('${p.id}')"><label style="display:flex;align-items:flex-start;padding-right:6px" onclick="event.stopPropagation()"><input type="checkbox" style="width:20px;height:20px" ${bulkSel[p.id]?'checked':''} onchange="App.bulkToggle('${p.id}',this.checked)"></label>
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
-        <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div></div>
+        <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}</div>
         <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div><button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
