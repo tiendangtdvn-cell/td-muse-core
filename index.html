@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.86</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.89</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3653,9 +3653,12 @@ async function genScriptV2(prod, st, onStage){
   const vc=voiceProfile(st);
   const n = Math.max(1, Math.min(8, st.scenes||3));
   const hookOf = p => { const m=String(p||'').match(/^\s*\[([a-f])\]/i); return m? m[1].toLowerCase() : ''; };
+  const imgsA=(prod.images||[]).slice(0,3); /* V10.89 (TD chốt 05/12): lệnh A đính ảnh SP cho GPT nhìn khi viết kịch bản */
+  const diemBan = imgsA.length? (prod.desc? 'ĐIỂM BÁN + ẢNH SẢN PHẨM ĐÍNH KÈM — NGUỒN SỰ THẬT: bộ phận, hình dáng, màu sắc và chất liệu bề mặt của sản phẩm lấy THEO ẢNH ĐÍNH KÈM — ảnh là chuẩn cao nhất cho mọi chi tiết NHÌN THẤY được, product_parts phải liệt kê đúng các bộ phận thấy trong ảnh; điểm bán chữ là nguồn cho thông số, công dụng và các điểm bán KHÔNG nhìn thấy trong ảnh; cấm bịa — mô tả khác ảnh hoặc thêm tính năng, công nghệ, chất liệu, con số ngoài điểm bán đều bị cấm. ĐIỂM BÁN: '+prod.desc : 'ẢNH SẢN PHẨM ĐÍNH KÈM — NGUỒN SỰ THẬT cho mọi chi tiết NHÌN THẤY được: bộ phận, hình dáng, màu sắc và chất liệu bề mặt lấy THEO ẢNH ĐÍNH KÈM, product_parts phải liệt kê đúng các bộ phận thấy trong ảnh; cấm bịa thêm tính năng, công nghệ, chất liệu hay con số không thấy trong ảnh.')
+    : (prod.desc? 'ĐIỂM BÁN — NGUỒN SỰ THẬT DUY NHẤT (mọi nội dung chỉ lấy từ đây, cấm bịa thêm tính năng, công nghệ, chất liệu, con số): '+prod.desc : '');
   const usr=[ 'Đọc dữ liệu sau và tạo trọn gói kịch bản video '+(isRev?'review sản phẩm':'ngắn')+' trong MỘT lần trả lời.',
     (isRev?'Sản phẩm: ':'Chủ đề video: ')+prod.name+(prod.category? ' — Loại: '+prod.category : ''),
-    prod.desc? 'ĐIỂM BÁN — NGUỒN SỰ THẬT DUY NHẤT (mọi nội dung chỉ lấy từ đây, cấm bịa thêm tính năng, công nghệ, chất liệu, con số): '+prod.desc : '',
+    diemBan,
     'Mẫu: '+TEMPLATES[st.template]+'. Số cảnh: '+st.scenes+', mỗi cảnh đúng '+dur+' giây, khung '+(st.ratio||'9:16')+'. Giọng thoại: '+vc.gender+', '+vc.region+', cảm xúc '+(vc.emotion||'tự nhiên, giàu năng lượng')+'.',
     st.siblingTpls&&st.siblingTpls.length>1? ('LƯU Ý: sản phẩm này đang được làm '+st.siblingTpls.length+' kịch bản song song theo các mẫu: '+st.siblingTpls.join(', ')+'. Kịch bản NÀY theo mẫu "'+(st.siblingSelf||TEMPLATES[st.template])+'" — hook mở đầu, góc tiếp cận và cách triển khai phải KHÁC HẲN các mẫu còn lại, tuyệt đối không lặp câu hook hay góc nhìn của chúng.') : '',
     fmtPromptText(st)? ('Ý đồ dạng video: '+fmtPromptText(st)) : '',
@@ -3673,7 +3676,7 @@ async function genScriptV2(prod, st, onStage){
     (st.occasion && st.occasion!=='thuong')? ('9. SET THEO DỊP — dịp đã chọn: '+OCCASION_GUIDE[st.occasion]+' BẮT BUỘC: trường wardrobe trong profile và anchor_prompt phải cho nhân vật mặc trang phục ăn theo dịp này; trường environment và anchor_prompt phải trang trí bối cảnh ăn theo dịp (đồ trang trí, màu sắc, không khí). CHỈ đổi lớp trang phục + bối cảnh theo dịp — khuôn mặt và kiểu tóc nhân vật giữ nguyên như ảnh tham chiếu; sản phẩm, điểm bán và mọi luật thoại giữ nguyên.') : '',
     'TRẢ VỀ JSON THUẦN (không markdown, không giải thích): {"profile":{"product_lock":"mô tả khoá sản phẩm tiếng Anh","product_parts":"liệt kê NGẮN tiếng Anh, cách nhau dấu phẩy, TẤT CẢ bộ phận nhìn thấy của sản phẩm (kể cả bộ phận tách rời và phụ kiện đi kèm) — đây là tập bộ phận ĐẦY ĐỦ của sản phẩm, ngoài danh sách này sản phẩm không có bộ phận nào khác","wardrobe":"trang phục MỚI tiếng Anh — bộ đồ mặc trong ẢNH CHUẨN, phải KHÁC HẲN bộ trong ảnh tham chiếu nhân vật, hợp với NHÂN VẬT (đúng gu và đời sống của nhân vật), hợp với sản phẩm và bối cảnh","environment":"bối cảnh tiếng Anh — không gian sống phù hợp với NHÂN VẬT (đúng gu và đời sống của nhân vật) và phù hợp bối cảnh dùng sản phẩm","lighting":"ánh sáng","style":"phong cách"},"anchor_prompt":"prompt tiếng Anh tạo ẢNH CHUẨN: nhân vật giữ NGUYÊN khuôn mặt và kiểu tóc như ảnh tham chiếu nhưng mặc TRANG PHỤC MỚI đúng wardrobe ở profile, KHÁC HẲN bộ trong ảnh tham chiếu — prompt phải mô tả cụ thể trang phục mới (kiểu áo/quần, màu sắc, chất liệu) và ghi rõ đây là trang phục mới thay cho bộ trong ảnh tham chiếu; prompt cũng phải mô tả CỤ THỂ bối cảnh (đúng environment ở profile — không gian hợp với nhân vật và sản phẩm, các đồ đạc chính và ánh sáng); nhân vật đứng sau bàn tại bối cảnh đó, trên bàn là sản phẩm, khung hình mở đầu sạch để các cảnh bám theo","scenes":[{"purpose":"[mã] nhãn ngắn","scene_script":"kịch bản cảnh tiếng Việt","dialogue":"thoại nguyên văn","end_state":"trạng thái cuối cảnh","ugc":"nhịp trám UGC dạng 3–6s: mô tả nhịp trám (để trống nếu cảnh không có)"}]} — đúng '+n+' cảnh.'
   ].filter(Boolean).join('\n');
-  const a = await askChatJSON(sys, usr);
+  const a = imgsA.length? await askChatJSONImg(sys, usr, imgsA) : await askChatJSON(sys, usr);
   if(!a || !a.profile || !Array.isArray(a.scenes) || !a.scenes.length) return null;
   const scenes=[];
   let prevEnd='';
