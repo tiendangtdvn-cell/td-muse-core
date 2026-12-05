@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.90</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.91</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1424,22 +1424,31 @@ async function flowGenGuarded(kind, prompt, images, ratio, onTaskId, dur, proj, 
     return await flowGen(kind, fixed, images, ratio, onTaskId, dur);
   }
 }
-async function regenSegPrompts(segId){
-  const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!p||!s) return;
-  if(!p.script2||!p.script2.profile){ toast('Dự án chưa có hồ sơ đạo diễn — hãy soạn lại kịch bản trước'); return; }
+/* V10.91 (TD chốt 05/12): lõi "ĐẠO DIỄN làm lại prompt của 1 đoạn" dùng chung cho nút soạn lại prompt
+   (regenSegPrompts) và thang tự xử lý lỗi lọc người trong startVideoTask. Trả pr của đạo diễn hoặc null. */
+async function remakeSegPromptsViaDirector(p, s){
+  if(!p || !s || !p.script2 || !p.script2.profile) return null;
   const idx=p.segments.indexOf(s);
   const st=Object.assign({}, S.settings, { scenes:p.segments.length, sceneDur:s.dur||p.sceneDur||10, ratio:p.ratio||S.settings.ratio, boardMode:p.boardMode||'kf' });
   if(p.hasVoice===false) st.dialogue=false;
   const prod={ name:p.product||p.name, desc:p.points||'', category:p.category||'', images:p.refsProd||[] };
   const prev=p.segments[idx-1];
   const prevEnd= prev&&prev.scene2? (prev.scene2.end_state_text||'') : '';
+  const pr=await genScenePrompts(prod, st, p.script2.profile, { purpose:s.visual||'', dialogue:s.dialogue||'', scene_script:s.sceneScript||'' }, idx, p.segments.length, prevEnd);
+  if(!pr) return null;
+  if(pr.kf_prompt) s.promptKf=pr.kf_prompt; if(pr.sb_prompt) s.promptSb=pr.sb_prompt; if(pr.vid_prompt) s.promptVid=pr.vid_prompt;
+  if(s.scene2 && pr.end_state) s.scene2.end_state_text=pr.end_state;
+  save();
+  return pr;
+}
+async function regenSegPrompts(segId){
+  const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!p||!s) return;
+  if(!p.script2||!p.script2.profile){ toast('Dự án chưa có hồ sơ đạo diễn — hãy soạn lại kịch bản trước'); return; }
   toast('Gemini đang soạn lại prompt cho '+s.title+'...');
   try{
-    const pr=await genScenePrompts(prod, st, p.script2.profile, { purpose:s.visual||'', dialogue:s.dialogue||'', scene_script:s.sceneScript||'' }, idx, p.segments.length, prevEnd);
+    const pr=await remakeSegPromptsViaDirector(p, s);
     if(!pr) throw new Error('Gemini không trả prompt hợp lệ');
-    if(pr.kf_prompt) s.promptKf=pr.kf_prompt; if(pr.sb_prompt) s.promptSb=pr.sb_prompt; if(pr.vid_prompt) s.promptVid=pr.vid_prompt;
-    if(s.scene2) s.scene2.end_state_text=pr.end_state;
-    save(); renderProductionZone(); toast('Đã soạn lại prompt cho '+s.title);
+    renderProductionZone(); toast('Đã soạn lại prompt cho '+s.title);
   }catch(e){ toast('Soạn lại prompt lỗi: '+e.message); }
 }
 window.App = window.App || {}; Object.assign(window.App,{ regenSegPrompts });
@@ -1628,29 +1637,18 @@ async function startVideoTask(proj,seg,fromRetry){
       try{
         furl=await flowGenGuarded('video', effVP, vimgs, proj.ratio, id=>{ seg.vid.flowTaskId=id; setStage(seg.vid,'gen'); save(); }, genDur, proj, seg);
       }catch(e){
-        /* V10.36 (TD chốt 25/11): prompt đã sửa + gen lại vẫn dính lọc người → khả năng cao chính SHEET tham chiếu bị chấm → tự gen lại storyboard đúng 1 lần rồi gen lại video bằng sheet mới + prompt đã sửa. */
-        if(!isBoardVid || !isPolicyError(e && e.message)) throw e;
-        const oldSheet=seg.board.url;
-        toast('⚠️ Đã sửa prompt mà vẫn bị lọc người — app tự gen lại storyboard rồi thử lại video', 6000);
-        try{ await genBoardInternal(proj, seg); }catch(_e){}
-        if(!seg.board || seg.board.status!=='done' || !seg.board.url || seg.board.url===oldSheet) throw e;
-        const sheetRef2=(seg.board.numberedUrl||seg.board.url);
-        const vimgs2=[ sheetRef2.startsWith('data:') ? sheetRef2 : await urlToDataURI(sheetRef2) ];
-        if(seg.promptVid && seg.promptVid.trim()) effVP=seg.promptVid;
-        try{
-          furl=await flowGenGuarded('video', effVP, vimgs2, proj.ratio, id=>{ seg.vid.flowTaskId=id; setStage(seg.vid,'gen'); save(); }, genDur, proj, seg);
-        }catch(e2){
-          /* V10.37 (kiểm chứng thật 26/11): sheet mới NGUYÊN TẤM vẫn dính lọc người nổi tiếng → nấc cuối: chỉ gửi PANEL 1 (ô đầu của sheet) + prompt đầy đủ. Lượt test tay: prompt Đoạn 3 nguyên văn + panel 1 → completed ~84s, trong khi cả sheet fail 8 lần. Lượt cuối dùng flowGen thẳng, không qua lớp sửa prompt nữa, để không lặp vòng sửa. */
-          if(!isPolicyError(e2 && e2.message)) throw e2;
-          let p1=(seg.board.panels && seg.board.panels[0]) || '';
-          if(!p1 && seg.kf && seg.kf.url) p1=seg.kf.url;
-          let p1ref='';
-          if(p1){ try{ p1ref= p1.startsWith('data:') ? p1 : await urlToDataURI(p1); }catch(_e){ p1ref=''; } }
-          if(!p1ref) throw e2;
-          seg.vid.panel1=true; save();
-          toast('⚠️ Cả sheet vẫn bị lọc người — app chuyển nấc cuối: chỉ gửi panel 1 + prompt đầy đủ', 6000);
-          furl=await flowGen('video', effVP, [p1ref], proj.ratio, id=>{ seg.vid.flowTaskId=id; setStage(seg.vid,'gen'); save(); }, genDur);
-        }
+        /* V10.91 (TD chốt 05/12): lỗi lọc NGƯỜI NỔI TIẾNG/TRẺ EM — KHÔNG gen lại ảnh nữa (bỏ hẳn thang gen lại
+           sheet V10.36 + panel 1 V10.37 cho lớp lỗi này; tự chữa ảnh chuẩn V10.64 cũng đã tắt). Thay bằng: gửi
+           lệnh lên ĐẠO DIỄN làm lại prompt của đoạn (đúng cơ chế nút "soạn lại prompt"), lưu prompt mới vào
+           đoạn rồi gen lại video ĐÚNG 1 lần bằng prompt mới + NGUYÊN các ảnh cũ. Đạo diễn không trả prompt
+           mới, hoặc gen lại vẫn lỗi -> dừng tại đây, đoạn báo failed như thường: không vòng lặp, không đụng ảnh. */
+        if(!isPolicyError(e && e.message) || proj.fmtKind==='fashion') throw e;
+        toast('⚠️ Video bị bộ lọc người nổi tiếng/trẻ em chặn — app KHÔNG gen lại ảnh; đang gửi lệnh lên đạo diễn làm lại prompt của đoạn này rồi gen lại video', 7000);
+        let pr=null;
+        try{ pr=await remakeSegPromptsViaDirector(proj, seg); }catch(_e){ pr=null; }
+        if(!pr || !pr.vid_prompt || pr.vid_prompt===effVP) throw e;
+        effVP=pr.vid_prompt;
+        furl=await flowGenGuarded('video', effVP, vimgs, proj.ratio, id=>{ seg.vid.flowTaskId=id; setStage(seg.vid,'gen'); save(); }, genDur, proj, seg);
       }
       if(seg.vid.stopReq){ seg.vid.status='idle'; seg.vid.error='Đã dừng tạo theo yêu cầu'; seg.vid.stage=null; seg.vid.stageAt=0; save(); renderProductionZone(); return; }
       setStage(seg.vid,'save'); const okImp=await importFlowClip(proj,seg,furl);
@@ -1691,7 +1689,9 @@ function noteFlowFilterFail(proj, seg){
   if(seg.vid.engine!=='flow') return 'ignored';
   if(!isPolicyError(seg.vid.error||'')) return 'ignored';
   proj.filterFails=(proj.filterFails||0)+1; save();
-  if(proj.filterFails>=2 && !proj.anchorHealUsed && !proj._healBusy){ healAnchorAfterFilter(proj, seg); return 'heal'; }
+  /* V10.91 (TD chốt 05/12): BỎ tự chữa bằng ảnh chuẩn cho lỗi lọc — bộ đếm vẫn chạy để tham khảo nhưng
+     KHÔNG còn kích hoạt gen lại ảnh chuẩn/keyframe. Thang xử lý lỗi lọc nay nằm ở startVideoTask:
+     sửa prompt an toàn (V10.35) -> đạo diễn làm lại prompt của đoạn -> dừng. */
   return 'counted';
 }
 async function healAnchorAfterFilter(proj, seg){
