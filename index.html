@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.97</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.99</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1188,18 +1188,13 @@ function renderProjects(){
   if(S.activeId && !S.projects.some(x=>x.id===S.activeId)){ S.activeId=null; save(); }
   if(S.activeId){ el.classList.add('hidden'); ws.classList.remove('hidden'); return; }
   ws.classList.add('hidden'); el.classList.remove('hidden');
-  el.innerHTML = `<div class="card"><h3>Dự án video <span class="sub">— mỗi dự án là 1 video</span></h3>
-    <div class="btnrow" style="margin-top:0">
-      <button class="btn primary" onclick="App.newProject()">＋ Dự án mới</button>
-      <button class="btn" onclick="document.getElementById('importFile').click()">Nhập JSON</button>
-      <input type="file" id="importFile" accept="application/json" class="hiddenfile" onchange="App.importJSON(this)">
-    </div></div>` +
+  el.innerHTML = engSelCardHTML(null) +
     bulkBarHTML() +
-    (S.projects.length? '' : '<div class="card"><p class="muted">Chưa có dự án nào. Tạo dự án ở tab Điều khiển (nút TẠO DỰ ÁN) rồi bấm “✍ Tạo kịch bản” ngay trên thẻ dự án, hoặc bấm “＋ Dự án mới” ở trên để làm 1 video lẻ.</p></div>') +
+    (S.projects.length? '' : '<div class="card"><p class="muted">Chưa có dự án nào. Tạo dự án ở tab Điều khiển (nút TẠO DỰ ÁN) rồi bấm “✍ Tạo kịch bản” ngay trên thẻ dự án, </p></div>') +
     S.projects.map(p=>{ const [cls,label]=projStatus(p); const thumb=p.refsProd[0]||p.segments.find(s=>s.kf.url)?.kf.url||'';
       return `<div class="card proj" onclick="App.openProject('${p.id}')"><label style="display:flex;align-items:flex-start;padding-right:6px" onclick="event.stopPropagation()"><input type="checkbox" style="width:20px;height:20px" ${bulkSel[p.id]?'checked':''} onchange="App.bulkToggle('${p.id}',this.checked)"></label>
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
-        <div class="meta"><div class="name">${esc(p.name)}${p.fmtKind==='pov'?' <span class="badge" style="background:#e8590c;color:#fff">👁️ POV</span>':''}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
+        <div class="meta"><div class="name">${esc(p.name)}${(()=>{ const fk=p.fmtKind||(p.charMode==='none'?'story':'review'); const F=FORMATS[fk]||{name:fk,icon:'🎬'}; const C={pov:'#e8590c',review:'#2b8a3e',fashion:'#a61e4d',family:'#1971c2',drama:'#862e9c',farm:'#5f940d',travel:'#0b7285',pet:'#e67700',story:'#495057'}[fk]||'#495057'; return ' <span class="badge" style="background:'+C+';color:#fff">'+F.icon+' '+esc(F.name)+'</span>'; })()}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}</div>
         <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : ''}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
@@ -1225,8 +1220,11 @@ function stageDone(p,stage){
   if(stage===4) return !!(p.asmResult && p.asmResult.status==='done');
   return false;
 }
+function _vidSnap(){ return [...document.querySelectorAll('video')].map(v=>({ src:v.getAttribute('src')||'', t:0, play:false, _v:v })).map(o=>{ try{ o.t=o._v.currentTime||0; o.play=!o._v.paused && !o._v.ended; }catch(e){} delete o._v; return o; }).filter(o=>o.src); }
+function _vidRestore(vs){ if(!vs || !vs.length) return; const now=[...document.querySelectorAll('video')]; for(const s of vs){ const v=now.find(x=>(x.getAttribute('src')||'')===s.src); if(!v) continue; try{ if(s.t>0 && Math.abs((v.currentTime||0)-s.t)>0.25) v.currentTime=s.t; if(s.play){ const pr=v.play(); if(pr && pr.catch) pr.catch(()=>{}); } }catch(e){} } }
+/* V10.99: renderWorkspace/renderProductionZone dựng lại DOM liên tục (poll task, ghép, caption) làm <video> đang xem bị khựng — _vidSnap/_vidRestore giữ vị trí + trạng thái phát qua mỗi lần vẽ lại. */
 function renderWorkspace(){
-  const _sv=_svPos();
+  const _sv=_svPos(); const _vs99=_vidSnap();
   const ws=$('#workspace'); const p=activeProject(); if(!p){ ws.classList.add('hidden'); return; }
   ws.classList.remove('hidden');
   const [cls,label]=projStatus(p);
@@ -1241,6 +1239,7 @@ function renderWorkspace(){
   </div>
   <div class="steps">${steps.map((t,i)=>`<span class="step ${stageDone(p,i+1)?'done':''}" onclick="document.getElementById('sec${i+1}').scrollIntoView({behavior:'smooth'})">${i+1}. ${t}</span>`).join('')}</div>
 
+  <button class="btn small" style="position:fixed;left:10px;bottom:88px;z-index:70;background:#22314a;border:1px solid #2b8a3e;color:#e8f5e9;box-shadow:0 6px 18px rgba(0,0,0,.55);border-radius:999px;padding:9px 14px;font-weight:700" onclick="App.closeProject()">← Tất cả dự án</button>
   <div class="steptitle" id="sec1">1 · Nguyên liệu — khoá đồng nhất từ gốc</div>
   ${sec1SummaryHTML(p)}
   <div id="sec1Body" class="${sec1Collapsed(p)?'hidden':''}">
@@ -1289,7 +1288,7 @@ function renderWorkspace(){
   </div>
   <div id="productionZone"></div>`;
   if(window.__renderProduction) window.__renderProduction(p);
-  _rsPos(_sv);
+  _vidRestore(_vs99); _rsPos(_sv);
 }
 function wordCount(t){ const w=String(t||'').trim().split(/\s+/).filter(Boolean); return String(t||'').trim()? w.length:0; }
 function setP(k,v){ const p=activeProject(); if(!p) return; p[k]=v; save(); }
@@ -1338,7 +1337,7 @@ function buildVideoPrompt(p,s,idx){
   if(p.exprText) parts.push('Cảm xúc xuyên suốt: '+p.exprText+'.');
   if(p.voiceDir) parts.push('Giọng đọc: '+p.voiceDir+'.');
   if(s.dialogue && s.dialogue.trim()) parts.push('Nhân vật nói đúng lời thoại sau, khẩu hình khớp lời, diễn tự nhiên: "'+s.dialogue.trim()+'"');
-  parts.push('Giữ nguyên khuôn mặt và kiểu tóc như ảnh tham chiếu trong suốt đoạn. Chuyển động mượt mà, chân thực. '+PROMPT_LOCKS+' Không phụ đề, không watermark.');
+  parts.push(p.fmtKind==='pov'? 'Góc nhìn ngôi thứ nhất suốt đoạn: chỉ thấy đôi tay của người dùng, TUYỆT ĐỐI không lộ mặt, đầu hay thân người. Chuyển động tay tự nhiên, chân thực. '+PROMPT_LOCKS+' Không phụ đề, không watermark.' : 'Giữ nguyên khuôn mặt và kiểu tóc như ảnh tham chiếu trong suốt đoạn. Chuyển động mượt mà, chân thực. '+PROMPT_LOCKS+' Không phụ đề, không watermark.');
   return parts.filter(Boolean).join(' ');
 }
 
@@ -1438,6 +1437,7 @@ async function remakeSegPromptsViaDirector(p, s){
   if(!pr) return null;
   if(pr.kf_prompt) s.promptKf=pr.kf_prompt; if(pr.sb_prompt) s.promptSb=pr.sb_prompt; if(pr.vid_prompt) s.promptVid=pr.vid_prompt;
   if(s.scene2 && pr.end_state) s.scene2.end_state_text=pr.end_state;
+  syncPromptDialogue(p);
   save();
   return pr;
 }
@@ -1471,7 +1471,7 @@ async function importFlowImage(url){
 }
 function _svPos(){ const el=document.getElementById('app'); const strip=document.querySelector('#productionZone .scenestrip'); return [el? el.scrollTop:0, strip? strip.scrollLeft:0]; }
 function _rsPos(sv){ try{ const el=document.getElementById('app'); if(el) el.scrollTop=sv[0]; const strip=document.querySelector('#productionZone .scenestrip'); if(strip) strip.scrollLeft=sv[1]; }catch(e){} }
-function renderProductionZone(){ const sv=_svPos(); const p=activeProject(); if(p && window.__renderProduction) window.__renderProduction(p); _rsPos(sv); }
+function renderProductionZone(){ const sv=_svPos(); const p=activeProject(); if(p && window.__renderProduction){ const _vs99=_vidSnap(); window.__renderProduction(p); _vidRestore(_vs99); } _rsPos(sv); }
 
 /* ================= V10.53: SẢN XUẤT HỌ BIẾN HÌNH MỞ ĐẦU (BH1 + 1MNK) ================= */
 function hookFam(p){ const m=fashionModeOfProj(p); return m==='hook'||m==='mix'; }
@@ -1592,7 +1592,7 @@ async function startImageTask(proj,seg,fromRetry){
   }catch(e){ seg.kf.status='failed'; seg.kf.error=e.message; failStage(seg.kf); save(); renderProductionZone(); maybeAutoRetry(proj,seg,'kf'); }
 }
 async function startVideoTask(proj,seg,fromRetry){
-  const anchorDirect=(proj.fmtKind==='fashion' || proj.boardMode!=='board') && (proj.charMode||'review')!=='none'; /* V10.47 (TD chốt 28/11): thời trang + chế độ keyframe — video dùng thẳng ẢNH CHUẨN đã duyệt, bỏ hẳn khâu keyframe/storyboard theo scene */
+  const anchorDirect=(proj.fmtKind==='fashion' || proj.boardMode!=='board') && (proj.charMode||'review')!=='none' && proj.fmtKind!=='pov'; /* V10.47 (TD chốt 28/11): thời trang + chế độ keyframe — video dùng thẳng ẢNH CHUẨN đã duyệt, bỏ hẳn khâu keyframe/storyboard theo scene */
   const ownImg=segUsesOwnImg(proj,seg); /* V10.51 (Hướng A): đoạn có ẢNH MẶC THỬ RIÊNG (Transition đoạn 1 + mọi bộ của Phối) — video bám đúng ảnh riêng đó, không dùng ảnh chuẩn */
   const famModeST=fashionModeOfProj(proj);
   if(famModeST==='hook' || famModeST==='mix'){ if(!famSegReady(proj,seg)){ toast(famModeST==='hook'? 'Chưa đủ ảnh đã duyệt cho đoạn này — BH1: đoạn 1 cần ảnh hook + ảnh chuẩn; đoạn 2 cần ảnh chuẩn + ảnh mặc thử lưng/nghiêng' : 'Chưa đủ ảnh look đã duyệt cho đoạn này — mỗi đoạn cần đúng 3 ảnh look của đoạn đó được duyệt'); return; } }
@@ -1923,7 +1923,8 @@ async function buildBoardGen(proj, seg){
   const useAnchor= !!proj.anchorImg;
   let anchorRef=proj.anchorImg||'';
   if(anchorRef && !anchorRef.startsWith('data:')){ try{ anchorRef=await urlToDataURI(anchorRef); }catch(e){} }
-  const imgs= useAnchor ? [anchorRef, ...proj.refsProd.slice(0,2)] : (seg.hasProduct===false ? [...proj.refsChar.slice(0,3)] : [...proj.refsChar.slice(0,2), ...proj.refsProd.slice(0,2)]);
+  const isPOVb=proj.fmtKind==='pov'; /* V10.98 */
+  const imgs= useAnchor ? [anchorRef, ...proj.refsProd.slice(0,2)] : (isPOVb? [...proj.refsProd.slice(0,2)] : (seg.hasProduct===false ? [...proj.refsChar.slice(0,3)] : [...proj.refsChar.slice(0,2), ...proj.refsProd.slice(0,2)]));
   const idx=proj.segments.indexOf(seg); const pvB=idx>0? proj.segments[idx-1] : null;
   let chainRef='';
   if(!useAnchor && pvB && pvB.board){
@@ -1932,6 +1933,7 @@ async function buildBoardGen(proj, seg){
   }
   if(chainRef) imgs.push(chainRef);
   let prompt=(seg.promptSb&&seg.promptSb.trim()) || ('Create ONE storyboard sheet image: an exact 2 columns x 3 rows grid of 6 equal panels with thin white dividing lines, telling this scene as 6 sequential shots in reading order. The SAME woman (identical face and hairstyle as the reference photos) in the SAME outfit and the SAME location with the SAME lighting in all 6 panels; the product exactly as in the product reference photos in every panel; panel 1 is the opening moment, the middle panels alternate between the woman speaking and close-ups of the product in use, panel 6 is the closing moment. No text, no captions, no numbers, no logos, no watermark. Scene: '+((seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg)));
+  if(isPOVb && !(seg.promptSb&&seg.promptSb.trim())) prompt='Create ONE storyboard sheet image: an exact 2 columns x 3 rows grid of 6 equal panels with thin white dividing lines, telling this scene as 6 sequential FIRST-PERSON POV shots in reading order. EVERY panel is shot from the user\'s own eyes looking DOWN at the work surface — only the user\'s two hands (the SAME hands and sleeves in all 6 panels) and the product, exactly as in the product reference photos, on the SAME surface in the SAME location with the SAME lighting. NO face, NO head, NO body, NO standing person in any panel. Panel 1 is the opening moment, panel 6 is the closing moment. No text, no captions, no numbers, no logos, no watermark. Scene: '+((seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg)); /* V10.98: sheet fallback POV */
   return {prompt:prompt, imgs:imgs, useAnchor:useAnchor};
 }
 /* V10.14: một lượt gọi engine tạo sheet (Flow hoặc Muse) — dùng cho gen chính và lượt gen lại khi QC lưới sai */
@@ -2030,7 +2032,7 @@ function sceneTextHTML(p,s,si){
   const isPOVp = p.fmtKind==='pov';
   const segTitle = isPOVp? (['POV 1 – Vướng nỗi đau','POV 2 – Dùng SP','POV 3 – Thành quả + CTA'][si]||s.title) : s.title;
   return '<div class="scene" data-scene="'+s.id+'"'+(isPOVp?' style="border-left:4px solid #e8590c"':'')+'>'+
-   '<div class="scene-head"><b>'+esc(segTitle)+'</b>'+(isPOVp?'<span class="badge" style="background:#e8590c;color:#fff;margin-left:8px">👁️ POV</span>':'')+(s.hookType&&si===0?'<span class="badge" style="background:#7a3b12;color:#ffd9a8;margin-left:8px">🪝 Hook: '+(({gia_hiem:'Giá hiếm',kho_tin:'Khó tin kết quả',noi_dau:'Xoáy nỗi đau',thach_do:'Thách đố'})[s.hookType]||s.hookType)+'</span>':'')+'<span style="flex:1"></span>'+
+   '<div class="scene-head"><b>'+esc(segTitle)+'</b>'+(isPOVp?'<span class="badge" style="background:#e8590c;color:#fff;margin-left:8px">👁️ POV</span>':'')+(s.hookType&&si===0?'<span class="badge" style="background:#7a3b12;color:#ffd9a8;margin-left:8px">🪝 Hook: '+(({gia_hiem:'Giá hiếm',kho_tin:'Khó tin kết quả',noi_dau:'Xoáy nỗi đau',thach_do:'Thách đố'})[s.hookType]||s.hookType)+'</span>':'')+(s.promptDlgFixed?'<span class="badge" style="background:#5b4a1f;color:#ffd9a8;margin-left:8px">🛡 Thoại đã khớp kịch bản</span>':'')+'<span style="flex:1"></span>'+
    (s.ugcBeats?'<span class="badge" style="background:#274b63;color:#bfe3ff">🎬 CÓ SHOT TRÁM UGC</span>':'')+(s.fashionFlag?'<span class="badge" style="background:#6b4a12;color:#ffe1a8">⚠ CHƯA ĐẠT LUẬT THỜI TRANG</span>':'')+'</div>'+
    '<div class="scene-body">'+
    (isBoard? boardPromptHTML(p,s) : '')+
@@ -2057,7 +2059,7 @@ function sceneTextHTML(p,s,si){
 }
 /* V10.40: thẻ HÌNH của scene — trạng thái, nút gen/duyệt theo cảnh, tiến độ và khung preview; nằm ở dải preview cuối mục 2 theo thứ tự TD chốt (chữ -> model -> nút -> preview). */
 function sceneMediaHTML(p,s,si){
-  const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.47 */
+  const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'&&p.fmtKind!=='pov'; /* V10.47 */
   const ownImg=segUsesOwnImg(p,s); /* V10.51: đoạn có ảnh mặc thử riêng (Transition đoạn 1, mọi bộ của Phối) */
   const isBoard=p.boardMode==='board'&&!anchorDirect;
   const busyK=['queued','processing'].includes(s.kf.status);
@@ -2106,11 +2108,10 @@ function engSelCardHTML(p){ const f=flowCfg(); const sel=(v,c)=> v===c? ' select
   '<p class="muted" style="margin:6px 0 0">Đổi là áp dụng ngay cho các lượt gen tiếp theo. Key và địa chỉ cổng Flow vẫn ở tab Cài đặt.</p></div>'; }
 window.__renderProduction=function(p){
   const zone=document.getElementById('productionZone'); if(!zone) return;
-  const anchorDirectBtn=((p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none') && !perSegImg(p); /* V10.48: luồng anchor-direct thuần không có khâu ảnh loạt; V10.51: Transition/Phối CÓ ảnh mặc thử theo đoạn nên nút tạo ảnh loạt phải hiện */
+  const anchorDirectBtn=((p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'&&p.fmtKind!=='pov') && !perSegImg(p); /* V10.48: luồng anchor-direct thuần không có khâu ảnh loạt; V10.51: Transition/Phối CÓ ảnh mặc thử theo đoạn nên nút tạo ảnh loạt phải hiện */
   if(p.caption){ const fx=fixMojibake(p.caption); if(fx!==p.caption){ p.caption=fx; save(); } }
   zone.innerHTML=`
   
-  ${engSelCardHTML(p)}
   ${lockBannerHTML()}
   <div class="card"><div class="btnrow" style="margin-top:0">
     <button class="btn primary" id="runAllBtn" onclick="App.runAll()">🚀 Chạy hết dự án — 1 chạm</button>
@@ -2187,8 +2188,10 @@ async function ensureAnchor(proj){
   try{
     const b2=bibleOf(proj);
     /* V10.15 (TD chốt): ảnh chuẩn chỉ lấy ĐÚNG 1 ảnh nhân vật (nguồn mặt/tóc duy nhất) + tối đa 3 ảnh SP đủ góc; prompt chỉ mô tả trang phục MỚI + bối cảnh hợp SP + staging đứng sau bàn */
-    const prompt=(proj.anchorPrompt&&proj.anchorPrompt.trim())? proj.anchorPrompt : 'Consistency anchor photo for a video series. The FIRST attached image is a CHARACTER photo and the ONLY identity source: copy that woman\'s face and hairstyle from it EXACTLY, identical in every detail — never describe, reinvent or beautify her face or hair. Create for her a NEW outfit fitting this product: '+(b2.wardrobe||'an outfit fitting the product and its real use context')+', in '+(b2.environment||'the main location of the scenes')+', '+(b2.lighting||'soft natural light')+'. The remaining attached images show the product from several angles — reproduce the product exactly as in them. Photorealistic half-body shot of her STANDING BEHIND A TABLE — the canonical product-review setup: the product placed on the table in front of her, her hands resting lightly on the table near the product, upright presenting posture, looking at the camera with a relaxed, friendly presenting expression. This single image locks her outfit, the location, the behind-the-table staging, her face and her hairstyle for every scene. No text, no logo, no watermark.';
-    const imgs=[...proj.refsChar.slice(0,1), ...proj.refsProd.slice(0,3)];
+    const isPOVa=proj.fmtKind==='pov'; /* V10.98: POV — ảnh chuẩn là khung nhìn xuống bề mặt, TUYỆT ĐỐI không người đứng */
+    const povFallback='First-person POV consistency anchor photo — shot from the user\'s own eyes looking DOWN at the work surface in '+(b2.environment||'the product use location')+'. ONLY the user\'s two hands ('+(b2.wardrobe||'natural hands with everyday sleeves')+') visible at the bottom and side edges of the frame, resting on the surface near the product. The product — exactly as in the attached product images — placed on the surface. '+(b2.lighting||'natural everyday light')+'. Photorealistic, shot on a phone, everyday UGC feel. FIRST-PERSON POV ONLY: no face, no head, no body, no standing person, no presenter anywhere in the frame. No text, no logo, no watermark.';
+    const prompt= isPOVa? ((proj.anchorPrompt&&proj.anchorPrompt.trim()? proj.anchorPrompt : povFallback) + ' FIRST-PERSON POV ONLY — no face, no head, no body, no standing person, no presenter; only the user\'s hands at the frame edges.') : ((proj.anchorPrompt&&proj.anchorPrompt.trim())? proj.anchorPrompt : 'Consistency anchor photo for a video series. The FIRST attached image is a CHARACTER photo and the ONLY identity source: copy that woman\'s face and hairstyle from it EXACTLY, identical in every detail — never describe, reinvent or beautify her face or hair. Create for her a NEW outfit fitting this product: '+(b2.wardrobe||'an outfit fitting the product and its real use context')+', in '+(b2.environment||'the main location of the scenes')+', '+(b2.lighting||'soft natural light')+'. The remaining attached images show the product from several angles — reproduce the product exactly as in them. Photorealistic half-body shot of her STANDING BEHIND A TABLE — the canonical product-review setup: the product placed on the table in front of her, her hands resting lightly on the table near the product, upright presenting posture, looking at the camera with a relaxed, friendly presenting expression. This single image locks her outfit, the location, the behind-the-table staging, her face and her hairstyle for every scene. No text, no logo, no watermark.');
+    const imgs= isPOVa? [...proj.refsProd.slice(0,3)] : [...proj.refsChar.slice(0,1), ...proj.refsProd.slice(0,3)]; /* V10.98: POV không đính ảnh nhân vật vào ảnh chuẩn */
     let url='';
     if(flowCfg().engImage==='flow'){
       url=await flowGen('image', prompt, imgs, proj.ratio, null, 10);
@@ -2215,7 +2218,7 @@ function anchorCardHTML(p){
   const ok=!!p.anchorApproved;
   return '<div class="card"><h3>\uD83D\uDDBC Ảnh chuẩn '+(ok?'— đã duyệt \u2713':'— CHƯA DUYỆT, xem kỹ trước khi gen storyboard')+'</h3>'+
    '<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><img src="'+esc(resolveUrl(p.anchorImg))+'" style="width:120px;border-radius:12px;border:1px solid var(--line)" onclick="App.preview(\''+esc(resolveUrl(p.anchorImg))+'\',\'image\',\'anh-chuan\')">'+
-   '<div style="flex:1;min-width:200px"><p class="muted" style="margin-top:0">Tấm này là <b>nguồn tham chiếu duy nhất</b> cho mọi storyboard, keyframe và video (chế độ keyframe + thời trang gen video thẳng từ tấm này): mặt, kiểu tóc, trang phục, bối cảnh và staging đứng sau bàn đều phải khớp tấm này 100%. Sai người ở đây là cả loạt sai theo — bấm Duyệt chỉ khi mặt/tóc/trang phục đúng với ảnh nhân vật của m.</p>'+
+   '<div style="flex:1;min-width:200px"><p class="muted" style="margin-top:0">'+(p.fmtKind==='pov'? 'Tấm này là <b>ảnh neo POV</b> — góc nhìn ngôi thứ nhất XUỐNG bề mặt thao tác: chỉ đôi tay, sản phẩm và bối cảnh. Mọi keyframe và video POV đều bám bề mặt, đôi tay và tay áo trong tấm này. Trong ảnh TUYỆT ĐỐI không được có mặt, đầu hay người đứng — nếu có thì bấm Gen lại ảnh chuẩn.</p>' : 'Tấm này là <b>nguồn tham chiếu duy nhất</b> cho mọi storyboard, keyframe và video (chế độ keyframe + thời trang gen video thẳng từ tấm này): mặt, kiểu tóc, trang phục, bối cảnh và staging đứng sau bàn đều phải khớp tấm này 100%. Sai người ở đây là cả loạt sai theo — bấm Duyệt chỉ khi mặt/tóc/trang phục đúng với ảnh nhân vật của m.</p>')+''+
    '<div class="btnrow" style="margin-top:0"><button class="btn small" onclick="App.preview(\''+esc(resolveUrl(p.anchorImg))+'\',\'image\',\'anh-chuan\')">\u26F6 Xem lớn</button>'+
    (ok?'':'<button class="btn small ok" onclick="App.approveAnchor()">\u2713 Duyệt ảnh chuẩn</button>')+
    '<button class="btn small" onclick="App.regenAnchor()">\uD83D\uDD04 Gen lại ảnh chuẩn</button></div></div></div></div>';
@@ -2247,7 +2250,7 @@ async function produceAllKeyframes(){
     finally { producingAll=false; save(); renderProductionZone(); toast('Đã tạo ảnh mặc thử theo từng bộ — duyệt từng bộ bằng mắt, rồi gen video'); }
     return;
   }
-  if(((p.fmtKind==='fashion' || p.boardMode!=='board') && (p.charMode||'review')!=='none')){ producingAll=false; save(); renderProductionZone(); toast('Luồng này dùng thẳng ảnh chuẩn — ảnh chuẩn đã duyệt là tạo video loạt được, không cần tạo ảnh theo scene'); return; }
+  if(((p.fmtKind==='fashion' || p.boardMode!=='board') && (p.charMode||'review')!=='none' && p.fmtKind!=='pov')){ producingAll=false; save(); renderProductionZone(); toast('Luồng này dùng thẳng ảnh chuẩn — ảnh chuẩn đã duyệt là tạo video loạt được, không cần tạo ảnh theo scene'); return; }
   try{
     if(p.boardMode==='board'){
       await ensureAnchor(p); // V10.12: ảnh chuẩn đã có (và đã duyệt) thì storyboard chạy CÙNG LÚC bằng ảnh chuẩn + ảnh nhân vật thật + ảnh SP
@@ -2263,7 +2266,7 @@ async function produceAllKeyframes(){
   } finally { producingAll=false; save(); renderProductionZone(); toast('Đã tạo xong — duyệt từng đoạn bằng mắt, rồi gen video'); }
 }
 async function queueAll(){ const p=activeProject(); if(!p) return; let n=0;
-  const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.47 */
+  const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'&&p.fmtKind!=='pov'; /* V10.47 */
   for(const s of p.segments){ const ready= hookFam(p)? famSegReady(p,s) : segUsesOwnImg(p,s)? !!s.kf.approved : anchorDirect? !!p.anchorApproved : s.kf.approved; if(ready && !['done','queued','processing'].includes(s.vid.status)){ s.vid.retries=0; startVideoTask(p,s); n++; await new Promise(r=>setTimeout(r,1200)); } }
   toast(n? ('Đã đẩy '+n+' đoạn vào hàng đợi') : (anchorDirect? 'Chưa sẵn sàng (cần duyệt ảnh chuẩn / ảnh mặc thử của từng bộ trước)' : 'Chưa có đoạn nào sẵn sàng (cần duyệt keyframe trước)')); }
 function downloadSeg(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s&&s.vid.url) downloadUrl(s.vid.url, 'doan-'+(p.segments.indexOf(s)+1)+'.mp4'); }
@@ -2661,7 +2664,7 @@ function stageLineHTML(slot, kind, segId){ if(!slot||!slot.stage) return ''; ret
 
 function refreshStageDom(){ const p=activeProject(); if(!p) return; (p.segments||[]).forEach(sg=>{ [['kf',sg.kf],['vid',sg.vid],['board',sg.board]].forEach(([k,sl])=>{ if(!sl) return; const el=document.getElementById('stage-'+k+'-'+sg.id); if(el){ el.textContent=stageText(sl); el.style.color= sl.stage==='failed'? '#ff8a8a' : '#9fd6a8'; } }); }); }
 function autoQueueActive(){ return !!((typeof bulkRun!=='undefined' && bulkRun.active) || (S.projects||[]).some(p=>p.autoRun) || batchRunning || producingAll); }
-function lockGuard(){ if(scriptRunning){ toast('🔒 Đang tạo kịch bản hàng loạt — chờ các chuỗi đạo diễn chạy xong đã', 5000); return true; } if(!autoQueueActive()) return false; toast('🔒 Đang khoá thao tác gen tay vì hàng đợi tự động đang chạy — dừng hàng đợi (nút ⏹ ở banner vàng) để mở khoá', 5000); return true; }
+function lockGuard(){ /* V10.99 (TD lệnh 06/12): đạo diễn đang chạy KHÔNG khoá gen tay nữa — gen riêng lẻ từng ảnh/video vẫn thao tác bình thường; chỉ khoá khi hàng đợi tự động đang chạy (tránh gen trùng với lượt tự động). */ if(!autoQueueActive()) return false; toast('🔒 Đang khoá thao tác gen tay vì hàng đợi tự động đang chạy — dừng hàng đợi (nút ⏹ ở banner vàng) để mở khoá', 5000); return true; }
 function lockBannerHTML(){ if(!autoQueueActive()) return ''; const n=(S.projects||[]).filter(p=>p.autoRun).length; return '<div class="card" style="border:1px solid #b58900;background:rgba(181,137,0,.12)"><b>🔒 Đang khoá thao tác gen tay</b><div class="muted" style="margin-top:4px">Hàng đợi tự động đang chạy'+(n? ' ('+n+' dự án)':'')+' — khoá để tránh gen trùng đốt credits. Các lượt gen tự động vẫn chạy bình thường.</div><div class="btnrow" style="margin-top:8px"><button class="btn danger" onclick="App.stopAutoQueue()">⏹ Dừng hàng đợi — mở khoá</button></div></div>'; }
 function stopAutoQueue(){ if(typeof bulkRun!=='undefined' && bulkRun.active) bulkRunStop(); (S.projects||[]).forEach(p=>{ if(p.autoRun) p.autoRun=false; }); batchStop=true; save(); try{ renderProjects(); }catch(e){} try{ renderProductionZone(); }catch(e){} toast('Đã dừng hàng đợi — thao tác gen tay đã mở khoá'); }
 Object.assign(window.App,{ stopAutoQueue });
@@ -2693,7 +2696,7 @@ function driveOneProject(p){ if(p && p._healBusy) return; /* V10.64: đang tự 
   const segs=p.segments||[];
   const isErr=st=>st==='error'||st==='failed';
   if(p.anchorBusy || segs.some(s=> slotBusy97(s.board&&s.board.status)||slotBusy97(s.kf.status)||slotBusy97(s.vid.status))){ paintRunAll('⏳ Đang chạy tự động — bấm để dừng'); return; }
-  const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'; /* V10.47 */
+  const anchorDirect=(p.fmtKind==='fashion'||p.boardMode!=='board')&&(p.charMode||'review')!=='none'&&p.fmtKind!=='pov'; /* V10.47 */
   const isBoard=p.boardMode==='board'&&!anchorDirect;
   /* 1) Ảnh chuẩn + tự duyệt */
   if((p.charMode||'review')!=='none' && !p.anchorImg && !p._anchorTried){
@@ -3627,6 +3630,33 @@ async function genScenePrompts(prod, st, profile, scA, idx, total, prevEnd){
   if(!b || !b.kf_prompt || !b.vid_prompt) return null;
   return { kf_prompt:String(b.kf_prompt), vid_prompt:String(b.vid_prompt), end_state:String(b.end_state||'') };
 }
+/* V10.99 — CHỐT THOẠI PROMPT = THOẠI KỊCH BẢN (TD báo 06/12 15:48: thoại hiển thị một đằng,
+   thoại trong prompt video một nẻo): sau mỗi lần app ghi prompt video (lệnh B, lượt bổ sung,
+   soạn lại từng cảnh), tự đối chiếu các câu "Thoại:" trong prompt với ô thoại của cảnh; lệch thì
+   ÉP KHỚP bằng code — phân bổ câu thoại thật vào đúng các vị trí Thoại: theo thứ tự, giữ nguyên
+   mọi phần hình ảnh của prompt — rồi gắn cờ promptDlgFixed để hiện badge trên thẻ cảnh. */
+function _dlgNorm(x){ return String(x||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\s+/g,' ').trim(); }
+function _thoaiSpans(vp){ const spans=[]; const marks=[]; let tm; const tre=/\d+(?:[.,]\d+)?\s*[–-]\s*\d+(?:[.,]\d+)?\s*s\b/g; while((tm=tre.exec(vp))) marks.push(tm.index);
+  const re=/Thoại:\s*/g; let m; while((m=re.exec(vp))){ const cs=m.index+m[0].length; let end=vp.length; for(const mi of marks){ if(mi>=cs){ end=mi; break; } } const bar=vp.indexOf('|', cs); if(bar>cs && bar<end) end=bar; spans.push({ label:m.index, cs, end }); } return spans; }
+function syncPromptDialogue(p){ if(!p || !p.segments) return 0; let fixed=0;
+  for(const s of p.segments){ const dlg=String(s.dialogue||'').trim(); const vp=String(s.promptVid||'');
+    if(!dlg || !vp || vp.indexOf('Thoại:')<0){ s.promptDlgFixed=false; continue; }
+    const spans=_thoaiSpans(vp); if(!spans.length){ s.promptDlgFixed=false; continue; }
+    const spoken=spans.map(sp=>vp.slice(sp.cs, sp.end)).join(' ');
+    if(_dlgNorm(spoken)===_dlgNorm(dlg)){ s.promptDlgFixed=false; continue; }
+    const sents=splitSentences(dlg); if(!sents.length){ s.promptDlgFixed=false; continue; }
+    let out='', last=0;
+    spans.forEach((sp,i)=>{ const isLastSpan=i===spans.length-1;
+      if(i<sents.length){ out+=vp.slice(last, sp.cs); out+= isLastSpan? sents.slice(i).join(' ') : sents[i]; last=sp.end; }
+      else { let cut=sp.label; const before=vp.slice(Math.max(0,cut-3), cut); const mm=/\|\s*$/.exec(before); if(mm) cut-=mm[0].length; out+=vp.slice(last, cut); last=sp.end; }
+    });
+    out+=vp.slice(last);
+    out=out.replace(/\|\s*\|/g,'|').replace(/\s{2,}/g,' ');
+    const chk=_thoaiSpans(out).map(sp=>out.slice(sp.cs, sp.end)).join(' ');
+    if(_dlgNorm(chk)===_dlgNorm(dlg) && out!==vp){ s.promptVid=out; s.promptDlgFixed=true; fixed++; } else s.promptDlgFixed=false;
+  }
+  return fixed;
+}
 /* V10.9 — LUẬT GỌI TÊN SẢN PHẨM TRONG THOẠI (TD chốt 21/11): thoại chỉ gọi SP bằng tên loại chung. */
 const DIALOGUE_NAME_LAW='LUẬT GỌI TÊN SẢN PHẨM TRONG THOẠI: lời thoại CHỈ được gọi sản phẩm bằng TÊN LOẠI CHUNG đúng loại của sản phẩm (ví dụ: máy xay, máy khoan, máy sấy, nồi lẩu), TUYỆT ĐỐI không đọc tên thương hiệu hay hãng, không đọc mã model, không đọc bất kỳ chữ nào in trên nhãn sản phẩm trong lời thoại.';
 /* V10.9 — kiểm tra thoại TRỌN CÂU bằng code (chống Gemini xẻ 1 câu qua 2 cảnh):
@@ -4201,7 +4231,7 @@ function compileImagePromptV2(p,s){
   const parts=[ 'Ảnh keyframe — khung hình mở đầu của một đoạn video 10 giây, dọc 9:16.',
     p.identity,
     'Sản phẩm (khoá cứng): '+pr.product_lock+'.',
-    'Trang phục (cả video chỉ một bộ này): '+pr.wardrobe+'.',
+    (p.fmtKind==='pov'? 'Đôi tay + tay áo (nhất quán cả video): ' : 'Trang phục (cả video chỉ một bộ này): ')+pr.wardrobe+'.',
     'Bối cảnh (một địa điểm duy nhất): '+pr.environment+'. Ánh sáng: '+pr.lighting+'.',
     'Trạng thái trong khung hình: '+stateText(sc.start_state)+'.',
     sc.image_prompt||'',
@@ -4317,7 +4347,7 @@ async function produceJob(job){
   const proj=createAutoProject(prod, stJ, job.version); job.projId=proj.id; save();
   await scriptIntoProject(proj, prod, stJ);
   save(); if(batchStop){ job.status='stopped'; return; }
-  const anchorDirectJ=(proj.fmtKind==='fashion'||proj.boardMode!=='board')&&(proj.charMode||'review')!=='none'; /* V10.47 */
+  const anchorDirectJ=(proj.fmtKind==='fashion'||proj.boardMode!=='board')&&(proj.charMode||'review')!=='none'&&proj.fmtKind!=='pov'; /* V10.47 */
   job.step= (proj.boardMode==='board'&&proj.fmtKind!=='fashion')? 'Đang tạo storyboard' : anchorDirectJ? 'Đang tạo ảnh chuẩn' : 'Đang tạo keyframe'; renderMonitor();
   if(proj.boardMode==='board'&&proj.fmtKind!=='fashion'){ for(const seg of proj.segments){ if(batchStop) break; await genBoardInternal(proj,seg); } }
   else if(anchorDirectJ){ await ensureAnchor(proj); }
@@ -4377,6 +4407,7 @@ async function scriptIntoProject(proj, prod, st){
       sg.dur=st.sceneDur||10;
       sg.fashionFlag=!!sc.fashionFlag; if(sc.dur) sg.dur=+sc.dur;
     });
+    syncPromptDialogue(proj);
     setStage('done');
     return true;
   }
@@ -4439,7 +4470,7 @@ async function fixPrompts(){
       ok=p.segments.every(sg=> boardMode? !!(sg.promptSb&&sg.promptVid) : !!(sg.promptKf&&sg.promptVid));
     }
   }catch(e){ ok=false; }
-  p.promptsPending=!ok; save(); renderWorkspace();
+  syncPromptDialogue(p); p.promptsPending=!ok; save(); renderWorkspace();
   toast(ok? 'Đã viết đủ prompt cho mọi cảnh ✓' : 'Vẫn còn cảnh thiếu prompt — đạo diễn có thể đang quá tải; thử lại sau ít phút hoặc đổi làn đạo diễn sang Gemini Web trong Cài đặt', ok? undefined : 7000);
 }
 Object.assign(window.App,{ fixPrompts });
@@ -4508,7 +4539,7 @@ async function createProjectsOnly(){
     stampScriptCtx(proj, Object.assign({}, st, { tplName:'', siblingTpls:null, siblingSelf:TEMPLATES[st.template]||'' }), st.template, '');
     made=1;
   }
-  save(); renderProjects(); renderBatch();
+  S.activeId=null; save(); renderProjects(); renderBatch();
   if(made){ toast('Đã tạo '+made+' dự án — bấm nút "✍ Tạo kịch bản" trên từng thẻ ở tab Xưởng để viết kịch bản (chạy song song tối đa 3 dự án)'); gotoView('projects'); }
 }
 /* V10.84: hàng đợi tạo kịch bản THEO TỪNG DỰ ÁN — bấm nhiều thẻ liên tiếp thì tối đa DIR_CHAIN_MAX chuỗi chạy cùng lúc, phần còn lại xếp hàng chờ. */
@@ -4534,7 +4565,7 @@ function scriptPump(){
     if(!p){ continue; }
     p.scriptQueued=false; scriptActive++; liveChains.add(p.id); syncScriptRunning();
     (async()=>{ try{ await scriptIntoProject(p, scriptProdFor(p), scriptStFor(p)); }catch(e){ toast('Đạo diễn lỗi ở dự án "'+String(p.name||'').slice(0,40)+'": '+String((e&&e.message)||e).slice(0,140), 7000); }
-      finally{ p.scriptBusy=false; liveChains.delete(p.id); scriptActive--; save(); renderProjects(); scriptPump(); } })();
+      finally{ try{ syncPromptDialogue(p); }catch(e){} p.scriptBusy=false; liveChains.delete(p.id); scriptActive--; save(); renderProjects(); scriptPump(); } })();
   }
 }
 /* V10.84: mở lại app -> các chuỗi đang dang dở (scriptBusy còn lưu, chưa có kịch bản) tự vào hàng đợi chạy tiếp;
