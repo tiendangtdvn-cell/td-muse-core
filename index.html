@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.106</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.107</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1308,6 +1308,7 @@ function setSeg(id,k,v){ const p=activeProject(); if(!p) return; const s=p.segme
   if(k==='dialogue'){ const el=document.getElementById('wc-'+id); if(el) el.textContent=wordCount(v);
     const bad=!!String(v||'').trim() && !dialogueViolations(v, s.dur||p.sceneDur||10).ok; s.dialogueFlag=bad;
     const fl=document.getElementById('dflag-'+id); if(fl){ fl.style.display='none'; fl.textContent=''; } /* V10.55: TD bỏ hiển thị cờ thoại, chỉ còn số từ */
+    refreshDlgLine(id);
     save(); } }
 async function addRefs(kind,input){ const p=activeProject(); if(!p) return; const files=[...input.files].slice(0,6);
   for(const f of files){ try{ const d=await downscaleImage(f); (kind==='char'?p.refsChar:p.refsProd).push(d); }catch(e){} }
@@ -2065,7 +2066,7 @@ function sceneTextHTML(p,s,si){
      '<label class="fl">✨ Hiệu quả nhìn thấy</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'povEffect\',this.value)" placeholder="Hiệu quả của SP phải NHÌN THẤY ngay trong khung hình">'+esc(s.povEffect||'')+'</textarea>'+
      (si===0? '<label class="fl">🏷 Hook overlay (vẽ ở khâu ghép)</label><textarea style="min-height:32px" oninput="App.setSeg(\''+s.id+'\',\'povHook\',this.value)" placeholder="POV: ...">'+esc(s.povHook||'')+'</textarea>' : '') : '')+
      '<label class="fl">'+(isPOVp? 'Độc thoại (nếu có — tự nói với mình, ít thoại, không lip-sync)' : 'Lời thoại (nếu có — sẽ đưa vào prompt gen video)')+'</label><textarea style="min-height:44px" oninput="App.setSeg(\''+s.id+'\',\'dialogue\',this.value)" placeholder="Thoại nói tự nhiên như người thật: nhịp nói nhanh, mỗi câu 9–10 từ, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm">'+esc(s.dialogue)+'</textarea>'+
-     '<div class="muted">Độ dài lời thoại: <span id="wc-'+s.id+'">'+wordCount(s.dialogue)+'</span> từ</div>'+
+     '<div class="muted">Độ dài lời thoại: <span id="wc-'+s.id+'">'+wordCount(s.dialogue)+'</span> từ</div>'+promptDlgLineHTML(s)+
      '<div id="dflag-'+s.id+'" style="display:none"></div>'+
     (s.dialogueFlag? '<div class="btnrow" style="margin:2px 0 8px"><button class="btn small primary" onclick="App.fixDialogue(\''+s.id+'\')">✨ Tạo lại thoại đúng luật</button></div>' : '')+
      '<label class="fl">Góc máy</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'camera\',this.value)" placeholder="VD: Cận cảnh ngang tầm mắt, máy tĩnh">'+esc(s.camera||'')+'</textarea>'+
@@ -2300,7 +2301,7 @@ function scriptPack(){ const p=activeProject(); if(!p) return;
   a.href=URL.createObjectURL(blob); a.download='goi-kich-ban.txt'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); }
 window.App = window.App || {};
 Object.assign(window.App,{ genKeyframe, approveKeyframe, genVideo, genBoard, approveBoard, approveAnchor, regenAnchor, makeAnchor, approveAll, queueAll, downloadSeg, downloadAll, scriptPack, rescript });
-function setSegPrompt(segId,kind,v){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; if(kind==='kf') s.promptKf=v; else if(kind==='sb') s.promptSb=v; else s.promptVid=v; save(); }
+function setSegPrompt(segId,kind,v){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; if(kind==='kf') s.promptKf=v; else if(kind==='sb') s.promptSb=v; else s.promptVid=v; save(); if(kind==='vid') refreshDlgLine(segId); }
 function resetSegPrompt(segId,kind){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; if(kind==='kf') s.promptKf=''; else s.promptVid=''; save(); renderProductionZone(); }
 function resetInputs(){
   if(!confirm('Làm mới app? Dữ liệu đang nhập ở Điều khiển (danh sách sản phẩm, thiết lập riêng của từng dạng) sẽ xoá sạch. Dự án đã tạo, thư viện nhân vật và cài đặt tài khoản vẫn giữ nguyên.')) return;
@@ -3717,6 +3718,28 @@ function syncPromptDialogue(p){ if(!p || !p.segments) return 0; let fixed=0;
   }
   return fixed;
 }
+/* V10.107 (TD lenh 07/12): DONG TRANG THAI KHOP THOAI — cho TD thay ngay trong moi doan: thoai trong
+   prompt video co khop voi thoai kich ban khong. Tinh TRUC TIEP tu s.dialogue va s.promptVid bang cung
+   ham chuan hoa/_thoaiSpans ma syncPromptDialogue dung, nen dong nay luon dong nhat voi cai sync se lam.
+   Trang thai: null = chua co thoai kich ban hoac chua co prompt video (khong hien dong);
+   'ok' = prompt Thoai khop nguyen van kich ban; 'no-thoai' = prompt khong co dong Thoai nao;
+   'diff' = prompt co Thoai nhung lech kich ban (nut Dong bo se chay syncPromptDialogue). */
+function promptDlgStatus(s){
+  const dlg=String(s.dialogue||'').trim(); const vp=String(s.promptVid||'');
+  if(!dlg || !vp) return null;
+  if(vp.indexOf('Thoại:')<0) return 'no-thoai';
+  const spans=_thoaiSpans(vp); if(!spans.length) return 'no-thoai';
+  const spoken=spans.map(sp=>vp.slice(sp.cs, sp.end)).join(' ');
+  return _dlgNorm(spoken)===_dlgNorm(dlg) ? 'ok' : 'diff';
+}
+function promptDlgLineHTML(s){
+  const st=promptDlgStatus(s); if(!st) return '';
+  if(st==='ok') return '<div id="dlgline-'+s.id+'"><div class="muted" style="color:#51cf66">✓ Thoại prompt khớp kịch bản</div></div>';
+  if(st==='no-thoai') return '<div id="dlgline-'+s.id+'"><div class="muted" style="color:#ffa94d">⚠ Prompt video chưa có dòng Thoại — video sẽ không đọc thoại kịch bản</div></div>';
+  return '<div id="dlgline-'+s.id+'"><div class="muted" style="color:#ffa94d">⚠ Thoại prompt lệch kịch bản</div><div class="btnrow" style="margin:2px 0 8px"><button class="btn small primary" onclick="App.syncSegDialogue(\''+s.id+'\')">🔁 Đồng bộ thoại prompt theo kịch bản</button></div></div>';
+}
+function refreshDlgLine(id){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===id); if(!s) return; const html=promptDlgLineHTML(s); const dl=document.getElementById('dlgline-'+id); if(dl){ dl.outerHTML=html; } else if(html){ const wc=document.getElementById('wc-'+id); if(wc && wc.parentNode) wc.parentNode.insertAdjacentHTML('afterend', html); } }
+async function syncSegDialogue(segId){ const p=activeProject(); if(!p) return; const n=syncPromptDialogue(p); save(); renderWorkspace(); toast(n? 'Đã đồng bộ thoại prompt theo kịch bản ('+n+' đoạn)' : 'Thoại prompt đã khớp kịch bản rồi'); }
 /* V10.9 — LUẬT GỌI TÊN SẢN PHẨM TRONG THOẠI (TD chốt 21/11): thoại chỉ gọi SP bằng tên loại chung. */
 const DIALOGUE_NAME_LAW='LUẬT GỌI TÊN SẢN PHẨM TRONG THOẠI: lời thoại CHỈ được gọi sản phẩm bằng TÊN LOẠI CHUNG đúng loại của sản phẩm (ví dụ: máy xay, máy khoan, máy sấy, nồi lẩu), TUYỆT ĐỐI không đọc tên thương hiệu hay hãng, không đọc mã model, không đọc bất kỳ chữ nào in trên nhãn sản phẩm trong lời thoại.';
 /* V10.9 — kiểm tra thoại TRỌN CÂU bằng code (chống Gemini xẻ 1 câu qua 2 cảnh):
@@ -4520,7 +4543,7 @@ async function fixDialogue(segId){
   if(stillBad) toast('Gemini sửa 2 lượt vẫn chưa đạt luật — đã giữ bản gần đạt nhất, m sửa tay thêm hoặc bấm tạo lại lần nữa', 7000);
   else toast(promptOk? 'Đã tạo lại thoại đúng luật + viết lại prompt theo thoại mới ✓' : 'Thoại đã đúng luật ✓ nhưng viết lại prompt chưa được — kiểm tra kết nối đạo diễn rồi bấm tạo lại lần nữa', 6000);
 }
-Object.assign(window.App,{ fixDialogue });
+Object.assign(window.App,{ fixDialogue, syncSegDialogue });
 /* V10.44: viết lại prompt còn thiếu cho dự án promptsPending — chỉ điền prompt, giữ nguyên kịch bản/thoại. */
 async function fixPrompts(){
   const p=activeProject(); if(!p) return;
