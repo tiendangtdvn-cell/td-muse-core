@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.107</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.108</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -631,9 +631,17 @@ async function pollFlowTask(id, kind){
 /* V10.100 (TD lệnh 06/12): semaphore cho moi luot gen Flow — video toi da 2 luot song song, anh toi da 3.
    Bang chung sang 06/12: app don nhieu luot song song lam be Flow nghen hang doi captcha ("Browser captcha queue
    wait timeout"), luot rung thi app gen lai trong khi luot goc van chay xong o nick khac -> clip trung thoai nhieu nick. */
-const __flowSem={ video:{n:0,max:2,q:[]}, image:{n:0,max:3,q:[]} };
-function __flowAcquire(kind){ const sm=__flowSem[kind==='video'?'video':'image']; return new Promise(res=>{ const go=()=>{ if(sm.n<sm.max){ sm.n++; res(); } else sm.q.push(go); }; go(); }); }
-function __flowRelease(kind){ const sm=__flowSem[kind==='video'?'video':'image']; sm.n=Math.max(0,sm.n-1); const nx=sm.q.shift(); if(nx) nx(); }
+/* V10.108 (TD lenh 07/12: BO LUON hang cho 2 clip): semaphore V10.100 (toi da 2 video / 3 anh)
+   da bi xoa han — no de clip cho hang phut chua co ma viec, sweepFlowStuck tuong la clip chet
+   danh 'failed', trinh chay tu dong gen lai -> trung clip khi chay hang loat. Tu nay flowGen
+   gui thang len cau, khong xep hang trong app. Luot gen cua driver gian cach 1.2s/doan. */
+/* V10.108: SO LUOT GUI FLOW CON SONG trong tab nay — khoa 'duAn:doan:loai'. Mot doan chi duoc
+   co dung 1 luot gui Flow dang chay: startVideoTask/startImageTask/genBoardInternal giu khoa
+   trong suot luot goi (ke ca luc chuan bi anh, cho POST, cho poll, nhap kho); sweepFlowStuck
+   KHONG duoc danh 'failed' slot nao dang co khoa; luot goi moi gap khoa thi ve ngay khong gui
+   them. Khoa luon duoc xoa o finally khi luot goi ket thuc; tat tab thi bo nho cung mat. */
+const __flowLive=new Set();
+function __flowKey(p,s,kind){ return (p&&p.id||'?')+':'+(s&&s.id||'?')+':'+kind; }
 async function flowGen(kind, prompt, images, ratio, onTaskId, dur){
   const f=flowCfg();
   if(!f.key) throw new Error('Chưa nhập API key cổng Flow — vào tab Cài đặt, mục Cổng Flow.');
@@ -643,13 +651,12 @@ async function flowGen(kind, prompt, images, ratio, onTaskId, dur){
   const rawImgs=(images||[]).slice(0, kind==='image'?5:3).filter(Boolean);
   const smallImgs=await Promise.all(rawImgs.map(u=>downscaleDataURI(u,1536)));
   await keepAwake(true);
-  await __flowAcquire(kind);
   try{
     const data=await api('/v1/flow/tasks',{ method:'POST', body:JSON.stringify({ kind, model, prompt, images:smallImgs, flow_key:f.key }) });
     const id=data.id||data.task_id; if(!id) throw new Error('Cầu không nhận việc Flow (không trả mã việc)');
     if(onTaskId) onTaskId(id);
     return await pollFlowTask(id, kind);
-  } finally { __flowRelease(kind); keepAwake(false); }
+  } finally { keepAwake(false); }
 }
 /* V10.43: ô text/mật khẩu chỉ được ghi ngược vào settings khi ĐÃ nạp giá trị trong phiên — chống ghi đè key/pass bằng ô DOM còn trống. */
 const __cfgPop=new Set();
@@ -1556,12 +1563,14 @@ function famProdHTML(p){
 Object.assign(window.App,{ genBackImage:()=>genBackImage(activeProject()), approveBack, genLookImage:(n)=>genLookImage(activeProject(), n), approveLook, genAllLookImages:()=>genAllLookImages(activeProject()), genHookStd, delHookStd, useHookStd });
 
 async function startImageTask(proj,seg,fromRetry){
+  if(__flowLive.has(__flowKey(proj,seg,'image'))) return; /* V10.108: luot gui anh cho doan nay van dang chay — khong gui them */
   if(['queued','processing'].includes(seg.kf.status)){ toast('Đoạn này đang gen keyframe rồi — chờ xong đã (chống gen trùng)'); return; }
   if(!fromRetry){ seg.kf.autoRetries=0; seg.kf.autoNextAt=0; }
   const cm=proj.charMode||'review';
   if(cm==='review' && !proj.refsChar.length){ toast('Thiếu ảnh nhân vật (chặng 1)'); return; }
   if(cm!=='none' && !proj.refsProd.length){ toast('Thiếu ảnh sản phẩm (chặng 1)'); return; }
   seg.kf.status='queued'; seg.kf.error=''; seg.kf.approved=false; setStage(seg.kf,'queued'); save(); renderProductionZone();
+  __flowLive.add(__flowKey(proj,seg,'image')); /* V10.108: giu khoa den het luot goi */
   try{
     /* V10.15 (TD chốt): có ẢNH CHUẨN thì keyframe chỉ bám [ảnh chuẩn + ảnh SP] — khoá 100% mặt/tóc/trang phục/bối cảnh, chỉ đổi tư thế/hành động/biểu cảm theo cảnh. Chưa có ảnh chuẩn thì giữ đường cũ (ảnh nhân vật + SP + nối khung cuối + neo keyframe cảnh 1). */
     let imgs, kfPrompt=(seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg);
@@ -1602,7 +1611,7 @@ async function startImageTask(proj,seg,fromRetry){
       prompt:kfPrompt, model:'muse-image', aspect_ratio:proj.ratio,
       response_format:'url', images: imgs })});
     seg.kf.taskId=data.id||data.task_id; seg.kf.status='processing'; setStage(seg.kf,'sent'); save(); renderProductionZone(); pollTask('image',proj.id,seg.id);
-  }catch(e){ seg.kf.status='failed'; seg.kf.error=e.message; failStage(seg.kf); save(); renderProductionZone(); maybeAutoRetry(proj,seg,'kf'); }
+  }catch(e){ seg.kf.status='failed'; seg.kf.error=e.message; failStage(seg.kf); save(); renderProductionZone(); maybeAutoRetry(proj,seg,'kf'); } finally { __flowLive.delete(__flowKey(proj,seg,'image')); }
 }
 async function startVideoTask(proj,seg,fromRetry){
   const anchorDirect=(proj.fmtKind==='fashion' || proj.boardMode!=='board') && (proj.charMode||'review')!=='none' && proj.fmtKind!=='pov'; /* V10.47 (TD chốt 28/11): thời trang + chế độ keyframe — video dùng thẳng ẢNH CHUẨN đã duyệt, bỏ hẳn khâu keyframe/storyboard theo scene */
@@ -1612,17 +1621,21 @@ async function startVideoTask(proj,seg,fromRetry){
   else if(ownImg){ if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Bộ này chưa có ảnh mặc thử được duyệt — gen và duyệt ảnh mặc thử riêng của bộ này trước'); return; } }
   else if(anchorDirect){ if(!(proj.anchorImg && proj.anchorApproved)){ toast('Cần tạo và duyệt ảnh chuẩn trước — luồng này gen video thẳng từ ảnh chuẩn'); return; } }
   else if(!(seg.kf.status==='done' && seg.kf.approved)){ toast('Đoạn này chưa có keyframe được duyệt'); return; }
+  if(__flowLive.has(__flowKey(proj,seg,'video'))) return; /* V10.108: luot gui video cho doan nay van dang chay trong tab — khong gui them (chong trung) */
   /* V10.100: doan da co ma viec Flow (luot gen truoc co the van dang chay tren cau/be du app da reset trang thai
      sau loi mang, mo lai app hay cau khoi dong lai) -> BAM theo viec cu ma lay ket qua, TUYET DOI khong tao viec
      moi; chi khi viec cu da failed/mat han tren cau moi xoa ma va di tiep tao moi. Day la chot chong gen trung. */
   if(seg.vid.flowTaskId){
-    let oldT=null; try{ oldT=await api('/v1/flow/tasks/'+seg.vid.flowTaskId); }catch(e){}
+    let oldT=null, getErr=null; try{ oldT=await api('/v1/flow/tasks/'+seg.vid.flowTaskId); }catch(e){ getErr=e; }
     if(oldT && oldT.status!=='failed'){ await resumeFlowSlot(proj, seg, 'video'); return; }
+    if(getErr && fromRetry){ /* V10.108: duong TU DONG gap loi doc viec cu (cau khoi dong lai / mat mang) — DUNG LAI, hen thu lai sau thay vi gui moi ngay (viec cu co the van dang chay tren be) */
+      seg.vid.status='failed'; seg.vid.error='Không đọc được việc Flow cũ trên cầu — việc cũ có thể vẫn đang chạy trên bể'; failStage(seg.vid); save(); renderProductionZone(); maybeAutoRetry(proj, seg, 'vid'); return; }
     seg.vid.flowTaskId=null; save();
   }
   if(!fromRetry){ seg.vid.autoRetries=0; seg.vid.autoNextAt=0; }
   if(!fromRetry && ['queued','processing'].includes(seg.vid.status)){ toast('Đoạn này đang gen video rồi — phải chờ xong hoặc lỗi hẳn mới gen lại được (chống gen trùng)'); return; }
   seg.vid.status='queued'; seg.vid.error=''; seg.vid.progress=0; seg.vid.stopReq=false; setStage(seg.vid,'queued'); save(); renderProductionZone(); requestWake();
+  __flowLive.add(__flowKey(proj,seg,'video')); /* V10.108: giu khoa den het luot goi */
   try{
     const idx0=proj.segments.indexOf(seg);
     let famVimgs=null;
@@ -1683,6 +1696,7 @@ async function startVideoTask(proj,seg,fromRetry){
     save(); renderProductionZone(); pollTask('video',proj.id,seg.id);
   }catch(e){ if(e && e.stopped){ seg.vid.status='idle'; seg.vid.error='Đã dừng tạo theo yêu cầu'; seg.vid.stage=null; seg.vid.stageAt=0; save(); renderProductionZone(); return; }
     seg.vid.status='failed'; seg.vid.error=e.message; failStage(seg.vid); save(); renderProductionZone(); handleVideoFailure(proj,seg); }
+  finally { __flowLive.delete(__flowKey(proj,seg,'video')); }
 }
 const NO_AUTORETRY=/policy|chính sách|quota|credit|hết lượt|không đủ|violat|bị chặn|人物安全过滤|安全过滤|名人|未成年/i;
 /* V10.37 (TD chốt 26/11): gen lỗi thoáng qua thì app TỰ gen lại sau 5 giây, tối đa 2 lần — áp cho keyframe, storyboard và video. Lỗi chính sách (đã có dây sửa prompt + leo thang riêng) và lỗi hết quota/credit thì KHÔNG gen lại kiểu này: gen lại vô ích, lại dồn lỗi lên làn Flow (3 lỗi liên tiếp là làn bị tắt). */
@@ -1821,7 +1835,7 @@ function sweepFlowStuck(){
   S.projects.forEach(p=>p.segments.forEach(s=>{
     [['kf','image'],['vid','video']].forEach(([slot,kind])=>{
       const sl=s[slot]; if(!sl) return;
-      if(sl.engine==='flow' && ['queued','processing'].includes(sl.status)){
+      if(sl.engine==='flow' && ['queued','processing'].includes(sl.status) && !__flowLive.has(__flowKey(p,s,kind))){ /* V10.108: slot dang co luot gui song thi khong phai clip chet — bo qua */
         if(sl.flowTaskId){ resumeFlowSlot(p, s, kind); }
         else { sl.status='failed'; sl.error='Bị ngắt giữa chừng (việc Flow cũ không có mã việc) — bấm Gen lại'; failStage(sl); changed=true; }
       }
@@ -1829,7 +1843,7 @@ function sweepFlowStuck(){
       if(sl.engine==='flow' && sl.status==='failed' && sl.flowTaskId && !sl.rescueTried && /Mất kết nối tới cầu|Quá 5 phút chưa xong|Việc Flow quá lâu|Không lấy được kết quả từ cầu|Quá 5 phút/i.test(sl.error||'')){ rescueFlowSlot(p, s, kind); }
     });
     const bd=s.board;
-    if(bd && bd.engine==='flow' && bd.status==='processing'){
+    if(bd && bd.engine==='flow' && bd.status==='processing' && !__flowLive.has(__flowKey(p,s,'board')) && !__flowLive.has(__flowKey(p,s,'image'))){ /* V10.108: sheet board chay qua flowGenGuarded loai 'image' nen khoa song nam o 'image' */
       if(bd.flowTaskId) resumeBoardSlot(p, s);
       else { bd.status='failed'; bd.error='Bị ngắt giữa chừng (việc Flow cũ không có mã việc) — bấm Gen lại'; failStage(bd); changed=true; }
     }
@@ -1978,6 +1992,7 @@ async function runBoardSheetGen(proj, seg, prompt, imgs){
 }
 async function genBoardInternal(proj, seg, fromRetry){
   if(!seg.board) seg.board={status:'idle',url:'',panels:[],approved:false,error:'',numberedUrl:'',grid:null};
+  if(__flowLive.has(__flowKey(proj,seg,'board')) || __flowLive.has(__flowKey(proj,seg,'image'))) return; /* V10.108: luot gui storyboard/anh cho doan nay van dang chay — khong gui them */
   if(seg.board.status==='processing'){ toast('Đoạn này đang gen storyboard rồi — chờ xong đã (chống gen trùng)'); return; }
   const cm=proj.charMode||'review';
   if(cm==='review' && !proj.refsChar.length){ toast('Thiếu ảnh nhân vật (chặng 1)'); return; }
@@ -1986,6 +2001,7 @@ async function genBoardInternal(proj, seg, fromRetry){
   if(!fromRetry){ seg.board.autoRetries=0; seg.board.autoNextAt=0; }
   seg.board.status='processing'; seg.board.error=''; seg.board.approved=false; seg.board.numberedUrl=''; seg.board.grid=null;
   seg.kf.status='processing'; seg.kf.error=''; seg.kf.approved=false; setStage(seg.board,'gen'); setStage(seg.kf,'gen'); save(); renderProductionZone();
+  __flowLive.add(__flowKey(proj,seg,'board')); /* V10.108: giu khoa den het luot goi */
   try{
     const ctx=await buildBoardGen(proj, seg);
     seg.board.engine=flowCfg().engImage;
@@ -2007,7 +2023,7 @@ async function genBoardInternal(proj, seg, fromRetry){
     save(); renderProductionZone();
     if(seg.board.grid && seg.board.grid.ok===false) toast('⚠️ Sheet gen ra chỉ có '+seg.board.grid.cols+'×'+seg.board.grid.rows+' ô (chuẩn là 2×3 = 6 ô) — nên Gen lại storyboard: '+seg.title);
     else toast('Storyboard xong: '+seg.title+(panels.length?'':' (chưa cắt được 6 ô — dùng cả sheet làm khung đầu)'));
-  }catch(e){ seg.board.status='failed'; seg.board.error=e.message; seg.kf.status='failed'; seg.kf.error=e.message; failStage(seg.board); failStage(seg.kf); save(); renderProductionZone(); maybeAutoRetry(proj,seg,'board'); }
+  }catch(e){ seg.board.status='failed'; seg.board.error=e.message; seg.kf.status='failed'; seg.kf.error=e.message; failStage(seg.board); failStage(seg.kf); save(); renderProductionZone(); maybeAutoRetry(proj,seg,'board'); } finally { __flowLive.delete(__flowKey(proj,seg,'board')); }
 }
 async function genBoard(segId){ if(lockGuard()) return; const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; if(p.boardMode==='board' && p.segments.length>1 && !p.anchorImg && !p.anchorBusy){ toast('Đang tạo ảnh chuẩn ngầm để các storyboard khớp mặt, tóc và trang phục...'); await ensureAnchor(p); } genBoardInternal(p,s); }
 function approveBoard(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s||!s.board||s.board.status!=='done') return; s.board.approved=true; s.kf.approved=true; save(); renderProductionZone(); toast('Đã duyệt storyboard'); }
@@ -2189,7 +2205,7 @@ async function genKeyframe(segId, projId){ if(!projId && lockGuard()) return; co
   }
   startImageTask(p,s); }
 function approveKeyframe(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; s.kf.approved=true; save(); renderProductionZone(); toast('Đã duyệt keyframe'); }
-function genVideo(segId, projId){ if(!projId && lockGuard()) return; const p= projId? S.projects.find(x=>x.id===projId) : activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s){ s.vid.retries=0; startVideoTask(p,s); } }
+function genVideo(segId, projId, auto){ if(!projId && lockGuard()) return; const p= projId? S.projects.find(x=>x.id===projId) : activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s){ s.vid.retries=0; startVideoTask(p,s,auto?true:undefined); } } /* V10.108: auto=true = duong tu dong (driver/bulk) -> fromRetry, de re-attach gap loi doc viec cu thi dung lai hen thu lai thay vi gui moi */
 let producingAll=false;
 async function waitSegDone(seg, kind){
   const t0=Date.now();
@@ -2778,7 +2794,7 @@ function driveOneProject(p){ if(__autoWarming) return; /* V10.100: dang tu lam n
     if(!vidPhaseGate(p)){ paintRunAll('⏳ Chờ tới lượt gen video — so le 150s giữa các dự án (ảnh vẫn chạy đồng loạt)…'); return; }
     const errSeg=needVid.find(s=>isErr(s.vid.status));
     if(errSeg && autoFailCount(p,errSeg,'vid')>2){ p.autoRun=false; save(); toast('⛔ Video "'+errSeg.title+'" lỗi nhiều lần — t dừng chạy tự động, m kiểm tra rồi bấm chạy tiếp'); paintRunAll(); return; }
-    needVid.forEach(s=>{ if(isErr(s.vid.status)) autoFailCount(p,s,'vid'); try{ window.App.genVideo(s.id, p.id); }catch(e){} });
+    needVid.forEach((s,i)=>{ if(isErr(s.vid.status)) autoFailCount(p,s,'vid'); setTimeout(()=>{ try{ window.App.genVideo(s.id, p.id, true); }catch(e){} }, i*1200); }); /* V10.108: gian cach 1.2s/doan (nhu queueAll) + danh dau duong tu dong; khong xep hang trong flowGen nua */
     paintRunAll(); return;
   }
   /* 5) Ghép nối */
