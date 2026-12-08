@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.114</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.115</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3571,15 +3571,13 @@ function renderBatch(){
   z.innerHTML=`<div class="card">
     <div class="sechead"><span class="secnum">${st.format==='pov'?1:2}</span><span class="sectitle">Sản phẩm & Kịch bản</span><span class="secchip">${t.products} SP · ${t.videos} video</span></div>${needsProd?'':`<div class="switchrow"><span style="flex:1; font-weight:700">Thêm sản phẩm vào dạng này</span><span class="switch"><input type="checkbox" checked onchange="App.setFmtBool('useProducts',this.checked)"><i></i></span></div>`}
     ${S.batch.map((b,i)=>`<div class="prodrow">
-      <div style="display:flex; gap:8px; margin-bottom:8px">
-        <button class="btn small" onclick="App.analyzeBatch('${b.id}')">🔍 Phân tích SP từ ảnh</button>
-      </div>
-      <div class="phead"><span class="pnum">${i+1}</span>
-        <input type="text" placeholder="Tên sản phẩm" value="${esc(b.name)}" oninput="App.setBatch('${b.id}','name',this.value)" style="flex:1">
+      <div class="phead"><span class="pnum">${i+1}</span><span style="flex:1"></span>
         <button class="btn small danger" onclick="App.delBatch('${b.id}')">×</button></div>
       <div class="refs" style="margin-bottom:8px">${b.images.map((r,j)=>`<div class="refbox"><img src="${r}"><button onclick="App.delBatchImg('${b.id}',${j})">×</button></div>`).join('')}
         <button class="addref" onclick="document.getElementById('bf-${b.id}').click()">＋ Ảnh</button>
-        <input type="file" id="bf-${b.id}" accept="image/*" multiple class="hiddenfile" onchange="App.addBatchImgs('${b.id}',this)"></div>
+        <input type="file" id="bf-${b.id}" accept="image/*" multiple class="hiddenfile" onchange="App.addBatchImgs('${b.id}',this)">
+        <button class="btn primary" style="margin-left:auto; align-self:center" onclick="App.analyzeBatch('${b.id}')">🔍 PHÂN TÍCH</button></div>
+      <input type="text" placeholder="Tên sản phẩm" value="${esc(b.name)}" oninput="App.setBatch('${b.id}','name',this.value)" style="width:100%; margin-bottom:8px">
       <input type="text" placeholder="Loại sản phẩm — AI tự điền khi bấm Phân tích SP, hoặc gõ tay. VD: đồ gia dụng nhà bếp" value="${esc(b.category||'')}" oninput="App.setBatch('${b.id}','category',this.value)" style="margin-bottom:8px">
       <textarea style="min-height:40px; margin-top:8px" placeholder="Mô tả sản phẩm (điểm bán hàng, chất liệu, công dụng...)" oninput="App.setBatch('${b.id}','desc',this.value)">${esc(b.desc)}</textarea>
       ${(st.format==='fashion'||st.format==='pov')? '' : `<label class="fl">Giá bán của SP này (VNĐ) — đạo diễn căn thang giá cho trò chơi giá ở mẫu Review và neo deal ở mẫu Siêu sale</label>
