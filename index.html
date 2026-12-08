@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.113</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.114</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3114,7 +3114,7 @@ function tplStructEntry(st){ if(st && st.format==='pov') return ''; const t=TPL_
 /* V10.61: SET THEO DỊP (TD chốt 01/12) — dịp lễ đổi lớp trang phục + trang trí bối cảnh qua đạo diễn; mặc định 'thuong' = như cũ, không đổi gì. */
 const OCCASIONS={ thuong:'Ngày thường', tet:'Tết', giangsinh:'Giáng sinh', conguxuong:'Công Xưởng' };
 const OCCASION_GUIDE={ tet:'Tết Nguyên đán — trang phục gợi ý: áo dài truyền thống hoặc trang phục tông đỏ/vàng lịch sự; bối cảnh gợi ý: câu đối đỏ, cành đào hoặc cành mai, khay mứt và bánh chưng, đèn lồng đỏ, không khí sum vầy đầu năm.', conguxuong:'Công Xưởng — trang phục gợi ý: trang phục gọn gàng kiểu nhân viên xưởng/cửa hàng (tạp dề hoặc đồng phục đơn giản); bối cảnh gợi ý: bên trong nhà máy, xưởng sản xuất hoặc cửa hàng liên quan trực tiếp đến sản phẩm; nhân vật vẫn đứng sau bàn giới thiệu, phía sau là dây chuyền sản xuất trực tiếp của sản phẩm đó, có công nhân đang làm việc, máy móc sản xuất.', giangsinh:'Giáng sinh (Noel) — trang phục gợi ý: áo len đỏ/xanh lá/trắng, khăn choàng ấm; bối cảnh gợi ý: cây thông Noel, đèn led nhấp nháy, quả châu trang trí, không khí ấm cúng mùa đông.' };
-function setOccasion(v){ S.settings.occasion=v; save(); renderControl(); toast('Đã chọn dịp: '+(OCCASIONS[v]||v)+' — áp cho các dự án tạo từ giờ'); }
+function setOccasion(v){ S.settings.occasion=v; save(); renderControl(); toast('Đã chọn bối cảnh: '+(OCCASIONS[v]||v)+' — áp cho các dự án tạo từ giờ'); }
 Object.assign(window.App,{ setOccasion });
 
 function tplSel(st){ st=st||S.settings; const t=(st.tplMulti||[]).filter(x=>TEMPLATES[x]); if(t.length&&t.includes(st.template)) return [...new Set(t)].slice(0,3); return [st.template]; }
@@ -3404,7 +3404,7 @@ function renderOptions(){
         <button class="${fm.hookSetting==='indoor'?'active':''}" onclick="App.setFmt('hookSetting','indoor'); App.renderOptionsOnly()">🏠 Trong phòng</button>
       </div>
       <p class="muted">Biến hình 1 bộ (BH1): sản xuất 2 đoạn × 8 giây (tổng 16s, ~48 credits/video). Đoạn 1 = HOOK ~3 giây (mặc đồ đời thường + text hook 2 nhịp do đạo diễn viết) → jump cut tại chỗ sang bộ SP + các shot toàn thân đầu; Đoạn 2 = chuỗi pose toàn thân nhiều góc + KẾT BẰNG 2 SHOT CẬN chi tiết SP (trước + sau). KHÔNG thoại, nhạc trend.</p>`
-      :`<p class="muted">Kiểu Nói: thoại 9–10 từ/câu, nhịp nói nhanh, bắt buộc có câu về DỊP MẶC; CẤM nhắc size; KHÔNG thêm phụ kiện cho nhân vật. Số cảnh + thời lượng mỗi cảnh chỉnh ở mục "Kịch bản &amp; giọng" bên dưới.</p>`}`
+      :`<p class="muted">Kiểu Nói: thoại 9–10 từ/câu, nhịp nói nhanh, bắt buộc có câu về DỊP MẶC; CẤM nhắc size; KHÔNG thêm phụ kiện cho nhân vật. Số cảnh + thời lượng mỗi cảnh chỉnh ở mục "Giọng đọc" bên dưới.</p>`}`
   };
   z.innerHTML=`
   <div class="card fmtbar" ${st.format==='pov'?'style="border:2px solid #e8590c; box-shadow:0 0 0 3px rgba(232,89,12,.18)"':''}>
@@ -3466,14 +3466,9 @@ function renderOptions(){
   </div>`}
 
   <div class="card">
-    <div class="sechead"><span class="secnum">${st.format==='review'?3:(st.format==='pov'?3:4)}</span><span class="sectitle">Kịch bản & giọng</span>
+    <div class="sechead"><span class="secnum">${st.format==='review'?3:(st.format==='pov'?3:4)}</span><span class="sectitle">Giọng đọc</span>
       <span class="secchip">${st.format==='fashion'? (fm.fashMode==='talk'?'Có thoại':'Không thoại') : (st.dialogue?'Có thoại':'Không thoại')}</span></div>
     ${st.format!=='fashion'?`
-    <div class="muted" style="margin:2px 0 8px">Mẫu kịch bản gán ngay trên thẻ từng sản phẩm ở mục Sản phẩm phía trên (mỗi SP tối đa 3 mẫu, mỗi mẫu = 1 dự án riêng; SP mới mặc định sẵn mẫu Review sản phẩm).</div>
-    <label class="fl">Set theo dịp — mặc định chung (từng SP gán riêng được ngay trên thẻ sản phẩm ở mục 2)</label>
-    <div class="segbtn">
-      ${Object.entries(OCCASIONS).map(([k,v])=>`<button class="${(st.occasion||'thuong')===k?'active':''}" onclick="App.setOccasion('${k}')">${v}</button>`).join('')}
-    </div>
     <label class="fl">Thoại</label>
     <div class="segbtn">
       <button class="${st.dialogue?'active':''}" onclick="App.setOptBool('dialogue',true)">Có thoại</button>
@@ -3566,7 +3561,7 @@ function renderBatch(){
   const needsProd=(st.format==='review'||st.format==='pov');
   if(!needsProd && !curFmt().useProducts){
     z.innerHTML=`<div class="card">
-      <div class="sechead"><span class="secnum">${st.format==='pov'?1:2}</span><span class="sectitle">Sản phẩm</span><span class="secchip">Đang tắt</span></div>
+      <div class="sechead"><span class="secnum">${st.format==='pov'?1:2}</span><span class="sectitle">Sản phẩm & Kịch bản</span><span class="secchip">Đang tắt</span></div>
       <div class="switchrow"><span style="flex:1; font-weight:700">Thêm sản phẩm vào dạng này</span>
         <span class="switch"><input type="checkbox" onchange="App.setFmtBool('useProducts',this.checked)"><i></i></span></div>
     </div>`;
@@ -3574,7 +3569,7 @@ function renderBatch(){
     return;
   }
   z.innerHTML=`<div class="card">
-    <div class="sechead"><span class="secnum">${st.format==='pov'?1:2}</span><span class="sectitle">Sản phẩm</span><span class="secchip">${t.products} SP · ${t.videos} video</span></div>${needsProd?'':`<div class="switchrow"><span style="flex:1; font-weight:700">Thêm sản phẩm vào dạng này</span><span class="switch"><input type="checkbox" checked onchange="App.setFmtBool('useProducts',this.checked)"><i></i></span></div>`}
+    <div class="sechead"><span class="secnum">${st.format==='pov'?1:2}</span><span class="sectitle">Sản phẩm & Kịch bản</span><span class="secchip">${t.products} SP · ${t.videos} video</span></div>${needsProd?'':`<div class="switchrow"><span style="flex:1; font-weight:700">Thêm sản phẩm vào dạng này</span><span class="switch"><input type="checkbox" checked onchange="App.setFmtBool('useProducts',this.checked)"><i></i></span></div>`}
     ${S.batch.map((b,i)=>`<div class="prodrow">
       <div style="display:flex; gap:8px; margin-bottom:8px">
         <button class="btn small" onclick="App.analyzeBatch('${b.id}')">🔍 Phân tích SP từ ảnh</button>
@@ -3587,6 +3582,12 @@ function renderBatch(){
         <input type="file" id="bf-${b.id}" accept="image/*" multiple class="hiddenfile" onchange="App.addBatchImgs('${b.id}',this)"></div>
       <input type="text" placeholder="Loại sản phẩm — AI tự điền khi bấm Phân tích SP, hoặc gõ tay. VD: đồ gia dụng nhà bếp" value="${esc(b.category||'')}" oninput="App.setBatch('${b.id}','category',this.value)" style="margin-bottom:8px">
       <textarea style="min-height:40px; margin-top:8px" placeholder="Mô tả sản phẩm (điểm bán hàng, chất liệu, công dụng...)" oninput="App.setBatch('${b.id}','desc',this.value)">${esc(b.desc)}</textarea>
+      ${(st.format==='fashion'||st.format==='pov')? '' : `<label class="fl">Giá bán của SP này (VNĐ) — đạo diễn căn thang giá cho trò chơi giá ở mẫu Review và neo deal ở mẫu Siêu sale</label>
+      <input type="text" inputmode="numeric" placeholder="Ví dụ: 65000 — để trống = không chơi trò giá, giấu kết quả" value="${esc(b.price||'')}" oninput="App.batchSetPrice('${b.id}',this.value)" style="width:100%">`}
+      ${st.format==='fashion'? '' : `<label class="fl">Bối cảnh cho SP này — trang phục + bối cảnh ăn theo dịp</label>
+      <div class="segbtn">
+        ${Object.entries(OCCASIONS).map(([k,v])=>`<button class="${(b.occasion||st.occasion||'thuong')===k?'active':''}" onclick="App.batchSetOccasion('${b.id}','${k}')">${v}</button>`).join('')}
+      </div>`}
       ${st.format==='fashion'
         ? `<div style="font-size:12px; color:var(--mut); margin:2px 0 10px">Ngách thời trang không dùng mẫu kịch bản review — kiểu kịch bản (Nói thử đồ / Transition / 1 món nhiều kiểu / Biến hình) chọn ở mục 3 bên dưới, áp cho mọi SP trong đợt.</div>`
         : `<label class="fl">Mẫu kịch bản cho SP này — tối đa 3 (để trống = mặc định Review sản phẩm)</label>
@@ -3598,13 +3599,6 @@ function renderBatch(){
         <option value="" ${!b.charId?'selected':''}>Mặc định — nhân vật đang chọn ở mục Nhân vật</option>
         ${(S.settings.charLib||[]).map(c=>`<option value="${c.id}" ${b.charId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
       </select>
-      ${st.format==='fashion'? '' : `<label class="fl">Set theo dịp cho SP này — trang phục + bối cảnh ăn theo dịp</label>
-      <select onchange="App.batchSetOccasion('${b.id}',this.value)" style="width:100%">
-        <option value="" ${!b.occasion?'selected':''}>Mặc định — theo dịp đang chọn ở mục Kịch bản & giọng</option>
-        ${Object.entries(OCCASIONS).map(([k,v])=>`<option value="${k}" ${b.occasion===k?'selected':''}>${v}</option>`).join('')}
-      </select>`}
-      ${(st.format==='fashion'||st.format==='pov')? '' : `<label class="fl">Giá bán của SP này (VNĐ) — đạo diễn căn thang giá cho trò chơi giá ở mẫu Review và neo deal ở mẫu Siêu sale</label>
-      <input type="text" inputmode="numeric" placeholder="Ví dụ: 65000 — để trống = không chơi trò giá, giấu kết quả" value="${esc(b.price||'')}" oninput="App.batchSetPrice('${b.id}',this.value)" style="width:100%">`}
     </div>`).join('')}
     <div class="btnrow" style="margin-top:0"><button class="btn" onclick="App.addBatch()">＋ Thêm sản phẩm</button></div>
   </div>`;
@@ -3617,7 +3611,7 @@ function addBatch(){ S.batch.push(newBatchProduct()); save(); renderBatch(); }
 function batchSetTpl(id, tpl){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.tpls=b.tpls||[]; const i=b.tpls.indexOf(tpl); if(i>=0) b.tpls.splice(i,1); else { if(b.tpls.length>=3){ toast('Mỗi sản phẩm tối đa 3 mẫu — bỏ bớt 1 mẫu trước'); return; } b.tpls.push(tpl); } save(); renderBatch(); }
 function batchSetChar(id, cid){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.charId=cid||''; save(); toast(b.charId? 'Đã gán nhân vật riêng cho sản phẩm này' : 'Đã bỏ gán nhân vật riêng — dùng nhân vật mặc định'); }
 /* V10.81: gán dịp riêng cho từng SP ngay trên thẻ */
-function batchSetOccasion(id, v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.occasion=v||''; save(); toast(b.occasion? ('Đã gán dịp riêng cho SP này: '+(OCCASIONS[b.occasion]||b.occasion)) : 'Đã bỏ gán dịp riêng — dùng dịp mặc định chung'); }
+function batchSetOccasion(id, v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.occasion=v||''; if(b.occasion) S.settings.occasion=b.occasion; save(); renderBatch(); toast('Đã chọn bối cảnh cho SP này: '+(OCCASIONS[b.occasion]||b.occasion)); } /* V10.114: bối cảnh là nút bấm trên thẻ SP — bấm là gán luôn cho SP này, đồng thời nhớ làm mặc định cho SP thêm sau */
 /* V10.83: giá bán riêng từng SP — đầu vào căn thang giá trò chơi giá (mẫu Review) */
 function batchSetPrice(id, v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.price=String(v||'').replace(/[^\d]/g,''); save(); }
 Object.assign(window.App,{ batchSetTpl, batchSetChar, batchSetOccasion, batchSetPrice });
