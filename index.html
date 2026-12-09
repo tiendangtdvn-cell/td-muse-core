@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.115</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.116</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -560,7 +560,7 @@ function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(async ()=>{ const
   if(!okIdb && !okLs && !quotaWarned){ quotaWarned=true; toast('Bộ nhớ trình duyệt đầy — hãy xuất JSON dự phòng!', 5000); }
 },250); }
 const DEFAULT_WORKER='https://tdstudio.tiendang-tdvn.workers.dev';
-const DEFAULT_GEMWEB_URL='https://didactic-potato-5v9px444p6x637p7q-8083.app.github.dev';
+const DEFAULT_GEMWEB_URL='https://gw.tiendawng.dpdns.org';
 function cfg(){ return { url:((localStorage.getItem(LS_URL)||'').trim()||DEFAULT_WORKER).replace(/\/+$/,''), key:((localStorage.getItem(LS_KEY)||'').trim()) }; }
 function activeProject(){ return S.projects.find(p=>p.id===S.activeId) || null; }
 
@@ -601,7 +601,7 @@ async function api(path, opts={}){
   return data;
 }
 /* ---------------- Cổng Flow (flow2api) ---------------- */
-const DEFAULT_FLOW_URL='https://didactic-potato-5v9px444p6x637p7q-8000.app.github.dev';
+const DEFAULT_FLOW_URL='https://flow.tiendawng.dpdns.org';
 function flowCfg(){ const f=(typeof S!=='undefined' && S.settings && S.settings.flow)||{};
   return { engImage:f.engImage||'muse', engVideo:f.engVideo||'muse',
     url:((f.url||'').trim()||DEFAULT_FLOW_URL).replace(/\/+$/,''), key:(f.key||'').trim(), vidModel:f.vidModel||'omni11',
