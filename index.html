@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.117</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.118</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1247,6 +1247,15 @@ function projHealthBadge(p){
   if(missing>0 || p.promptsPending) return '<div style="margin-top:4px"><span class="badge" style="background:#5b4a1f;color:#ffd97a">⚠ Thiếu prompt'+(missing>0? ' — '+missing+'/'+segs.length+' cảnh chưa có' : '')+'</span></div>';
   return '<div style="margin-top:4px"><span class="badge" style="background:#1f4030;color:#7be2a8">✓ Đủ kịch bản + prompt</span></div>';
 }
+/* V10.118 (TD chot 14/12): badge mau kich ban tren the du an — suy luan cho du an cu thieu truong template */
+function projTplName(p){
+  const fk=p.fmtKind||(p.charMode==='none'?'story':'review');
+  if(fk==='pov') return 'POV';
+  if(fk==='fashion'){ const m=p.fashionMode||(p.script2&&p.script2.profile&&p.script2.profile.fashionMode)||'talk';
+    return ({talk:'Nói — mặc thử có thoại', trans:'Transition — không thoại', mix:'1 món nhiều kiểu (1MNK)', hook:'Biến hình 1 bộ (BH1)'})[m]||m; }
+  const t=p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template||'review';
+  return TEMPLATES[t]||t;
+}
 function renderProjects(){
   const _sv=_svPos();
   const el=$('#projectList'); const ws=$('#workspace');
@@ -1260,8 +1269,8 @@ function renderProjects(){
       return `<div class="card proj" onclick="App.openProject('${p.id}')"><label style="display:flex;align-items:flex-start;padding-right:6px" onclick="event.stopPropagation()"><input type="checkbox" style="width:20px;height:20px" ${bulkSel[p.id]?'checked':''} onchange="App.bulkToggle('${p.id}',this.checked)"></label>
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}${(()=>{ const fk=p.fmtKind||(p.charMode==='none'?'story':'review'); const F=FORMATS[fk]||{name:fk,icon:'🎬'}; const C={pov:'#e8590c',review:'#2b8a3e',fashion:'#a61e4d',family:'#1971c2',drama:'#862e9c',farm:'#5f940d',travel:'#0b7285',pet:'#e67700',story:'#495057'}[fk]||'#495057'; return ' <span class="badge" style="background:'+C+';color:#fff">'+F.icon+' '+esc(F.name)+'</span>'; })()}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
-        <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}</div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : ''}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}<div style="margin-top:4px"><span class="badge" style="background:#26324a;color:#a8c7fa">📝 Mẫu: ${esc(projTplName(p))}</span></div></div>
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -3136,7 +3145,7 @@ function reviewStyleEntry(st){
     + 'CẢNH 1 — HOOK MỞ ĐẦU (BỂ HOOK XOAY VÒNG): câu thoại đầu tiên PHẢI đạt đủ 2 việc trong 3 giây đầu: (a) DỪNG LƯỚT — giữ người xem lại ngay lập tức; (b) HỨA một điều BẤT NGỜ/TÒ MÒ về sản phẩm sẽ lộ ra trong video. Chọn ĐÚNG 1 trong các KIỂU HOOK sau theo THẾ MẠNH của sản phẩm (mạnh về GIÁ → kiểu 1; HIỆU QUẢ NHÌN THẤY rõ → kiểu 2; giải quyết VƯỚNG MẮC cụ thể → kiểu 3): (1) GIÁ HIẾM / CƠ HỘI — tạo cảm giác mức giá này KHÔNG PHẢI LÚC NÀO CŨNG CÓ, phải chớp ngay; mẫu tham khảo về SẮC THÁI: "Lâu lâu mới có giá này đấy anh chị…"; TUYỆT ĐỐI CẤM bịa số giá hoặc % giảm ngoài dữ kiện sản phẩm, CẤM đọc giá thật trong thoại (luật trò chơi giá ở cảnh giữa giữ nguyên); (2) KHÓ TIN VÀO KẾT QUẢ — mở bằng sự NGẠC NHIÊN trước hiệu quả sản phẩm làm được, khơi tò mò xem nó làm bằng cách nào và hứa lộ ra trong video; mẫu tham khảo: "Không tin được là nó làm được như này luôn anh chị…"; (3) XOÁY THẲNG NỖI ĐAU / THIẾU HỤT — gọi ĐÚNG cái người dùng đang thiếu, đang vướng, đang khó chịu mà chưa giải quyết được; nói trúng HOÀN CẢNH CỤ THỂ của sản phẩm này, CẤM nói chung chung; mẫu tham khảo: "Anh chị có đang khổ vì … không?"; (4) THÁCH ĐỐ — đố đoán GIÁ hoặc đố đoán CÔNG DỤNG; mẫu tham khảo: "Đố các bác đoán trúng giá của nó…". Các câu mẫu CHỈ là tham khảo về KIỂU và sắc thái: đạo diễn PHẢI tự biến tấu câu chữ theo đúng sản phẩm cụ thể này; TUYỆT ĐỐI CẤM bê nguyên văn mẫu thành câu mặc định cho mọi kịch bản, CẤM mặc định quay về "Khoan lướt vội anh chị ơi" như lựa chọn an toàn. GHI RÕ KIỂU ĐÃ CHỌN: cảnh 1 bắt buộc có trường "hook_type" = đúng 1 mã: "gia_hiem" (kiểu 1), "kho_tin" (kiểu 2), "noi_dau" (kiểu 3), "thach_do" (kiểu 4). Xưng hô chợ thân mật XUYÊN SUỐT cả video (anh chị / các bác / em), cấm giọng review trung tính. Câu hook được dài TỚI 20 TỪ (ngoại lệ luật 9–10 từ); các câu còn lại của cảnh 1 giữ 9–10 từ; nhịp cảnh 1 NHANH, dồn dập khoảng 5 từ/giây. '
     + mid + ' '
     + 'CẢNH CUỐI — THÔNG SỐ THẬT + CTA TÒ MÒ: đọc thông số THẬT của sản phẩm (kích thước, chất liệu, cấu tạo — CHỈ lấy từ ĐIỂM BÁN, cấm bịa số) vẫn giữ nhịp NHANH nhưng rõ từng chữ, khớp đúng hành động demo trên hình; câu thông số được dài TỚI 20 TỪ (ngoại lệ luật 9–10 từ); ' + cta
-    + ' TỔNG THOẠI MỖI CẢNH 8 GIÂY TUYỆT ĐỐI KHÔNG QUÁ 40 TỪ (tính cả câu ngoại lệ dài) — thà ít câu còn hơn thoại dài nói không kịp, bị cắt cụt cuối cảnh.';
+    + ' TỔNG THOẠI MỖI CẢNH PHẢI NẰM TRONG DẢI '+dialogueBand(st.sceneDur||8).wMin+'–'+dialogueBand(st.sceneDur||8).wMax+' TỪ và ĐỦ ĐÚNG SỐ CÂU theo luật 1 (cảnh '+(st.sceneDur||8)+' giây: '+((st.sceneDur||8)>=10? 'đúng 5 câu' : (st.sceneDur||8)>=8? 'đúng 4 câu' : 'đúng 3 câu')+') — câu hook/câu thông số ngoại lệ dài tới 20 từ VẪN TÍNH trong tổng này, khi đó các câu còn lại viết ngắn lại để tổng vẫn nằm trong dải; TUYỆT ĐỐI không cắt bớt số câu, không viết thiếu thoại.';
 }
 
 function saleStyleEntry(st){
@@ -3933,7 +3942,7 @@ async function genScriptV2(prod, st, onStage){
     tplStructEntry(st),
     'LUẬT:',
     st.dialogue===false ? '1. Video KHÔNG lời thoại: dialogue của mọi cảnh để "".' :
-      (isPOV? '1. Thoại POV theo LUẬT RIÊNG DẠNG POV ngay dưới đây (đoạn 1 tối đa 1–2 câu ngắn, đoạn 2 tối đa 1 câu hoặc để trống, đoạn cuối đúng 1 câu) — TUYỆT ĐỐI KHÔNG áp luật đếm câu/từ của review.'+(dolaVideo()?' Độc thoại viết BẰNG TIẾNG ANH 100% (không một từ tiếng Việt nào).':'')
+      (isPOV? '1. Thoại POV theo LUẬT RIÊNG DẠNG POV ngay dưới đây (đoạn 1: 1–3 câu ngắn nêu nỗi vướng; đoạn 2: 2–4 câu ngắn vừa thao tác vừa nói theo nhịp; đoạn 3: thoại cảm nhận + đúng 1 câu chốt mách nhau; KHÔNG đoạn nào được câm) — TUYỆT ĐỐI KHÔNG áp luật đếm câu/từ của review.'+(dolaVideo()?' Độc thoại viết BẰNG TIẾNG ANH 100% (không một từ tiếng Việt nào).':'')
             : ('1. Thoại mỗi cảnh '+wMin+'–'+wMax+' từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi cảnh đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': '+sentRule+', mỗi câu 9–10 từ và đúng 1 ý, trọn câu kết bằng dấu chấm; số và thông số viết thành '+(dolaVideo()?'CHỮ tiếng Anh':'CHỮ tiếng Việt')+'; không dùng "...", không viết tắt lửng; gọi sản phẩm bằng tên loại chung, TUYỆT ĐỐI không đọc tên hãng hay mã model'+(st.noPrice?'; không nhắc giá tiền':'')+'.')),
     reviewStyleEntry(st),
     saleStyleEntry(st),
@@ -4496,7 +4505,7 @@ function createAutoProject(prod, st, version){
     identity, refsChar, refsProd:[...prod.images],
     voiceDir: voiceDirText(st), fmtText: fmtPromptText(st), charMode: st.charMode, bgText: S.settings.bgImage? '' : bgAutoText(prod.name, prod.desc, st), styleText:(STYLES[st.style]||'')+'. '+tone,
     exprText: emotionText(st), retryLimit: st.retry,
-    fmtKind: st.format, occasion: st.occasion||'thuong', fashionMode: st.format==='fashion'? (((st.fmtStore||{}).fashion||{}).fashMode||'talk') : '', boardMode: st.format==='fashion'? 'kf' : (st.boardMode==='board'?'board':'kf'), noPrice: !!st.noPrice, idea: prod.note||'', category: prod.category||'', sceneDur: st.sceneDur||10, stylePara:'', caption:'', assembly:Object.assign({}, ASM_DEFAULTS),
+    fmtKind: st.format, template: st.template||'review', price: (st.price!==undefined&&st.price!==null&&st.price!=='')? st.price : (prod.price||''), occasion: st.occasion||'thuong', fashionMode: st.format==='fashion'? (((st.fmtStore||{}).fashion||{}).fashMode||'talk') : '', boardMode: st.format==='fashion'? 'kf' : (st.boardMode==='board'?'board':'kf'), noPrice: !!st.noPrice, idea: prod.note||'', category: prod.category||'', sceneDur: st.sceneDur||10, stylePara:'', caption:'', assembly:Object.assign({}, ASM_DEFAULTS),
     segments:[], createdAt:Date.now(), auto:true };
   const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='hook')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='mix')? 2 : st.scenes;
   for(let i=0;i<nSegF;i++) p.segments.push(newSegment(i));
@@ -4770,11 +4779,45 @@ function scriptPump(){
 /* V10.84: mở lại app -> các chuỗi đang dang dở (scriptBusy còn lưu, chưa có kịch bản) tự vào hàng đợi chạy tiếp;
    lệnh nào đã gửi lên cầu thì nhận tiếp kết quả việc cũ qua td_gpt_pending, không gửi lại lệnh mới. */
 function resumeScriptChains(){
+  (S.projects||[]).forEach(p=>{ if(p && p.scriptBusy && projHasScript(p) && !liveChains.has(p.id) && !scriptQueue.includes(p.id)){ p.scriptBusy=false; p.scriptQueued=false; } }); /* V10.118: tao lai dang do + reload -> go busy, giu kich ban cu */
   (S.projects||[]).forEach(p=>{ if(p && p.scriptBusy && !projHasScript(p) && !liveChains.has(p.id) && !scriptQueue.includes(p.id)){ p.scriptQueued=true; scriptQueue.push(p.id); } });
   if(scriptQueue.length){ save(); renderProjects(); scriptPump(); }
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) resumeScriptChains(); });
-Object.assign(window.App,{ createProjectsOnly, makeScript });
+/* V10.118 (TD chot 14/12): nut Tao lai kich ban tren the du an — viet lai theo dung mau/cai dat snapshot cua du an;
+   loi dao dien thi giu nguyen kich ban cu (snapshot + khoi phuc), anh chuan/clip da gen khong doi. */
+async function remakeScript(id){
+  const p=S.projects.find(x=>x.id===id); if(!p || p.scriptBusy || liveChains.has(p.id) || scriptQueue.includes(p.id)) return;
+  if(bulkRun.running.includes(p.id)){ toast('Dự án đang chạy hàng loạt — chờ chạy xong rồi tạo lại kịch bản'); return; }
+  if(!confirm('Tạo lại kịch bản cho dự án "'+String(p.name||'').slice(0,60)+'"?\n\nKịch bản + prompt sẽ viết lại theo đúng mẫu "'+projTplName(p)+'" và cài đặt của dự án này. Ảnh chuẩn giữ nguyên. Clip đã gen không đổi nhưng sẽ không còn khớp kịch bản mới.')) return;
+  const snap={ scriptMode:p.scriptMode, schema:p.schema, script2:p.script2? JSON.parse(JSON.stringify(p.script2)) : p.script2,
+    anchorPrompt:p.anchorPrompt, promptsPending:p.promptsPending, sceneDur:p.sceneDur, fashionMode:p.fashionMode,
+    segs:p.segments.map(sg=>({ dialogue:sg.dialogue, sceneScript:sg.sceneScript, promptKf:sg.promptKf, promptVid:sg.promptVid, promptSb:sg.promptSb,
+      visual:sg.visual, ugcBeats:sg.ugcBeats, povActions:sg.povActions, povSounds:sg.povSounds, povEffect:sg.povEffect, povHook:sg.povHook, hookType:sg.hookType,
+      scene2:sg.scene2? JSON.parse(JSON.stringify(sg.scene2)) : sg.scene2 })) };
+  p.scriptBusy=true; p.scriptQueued=true; save(); renderProjects();
+  scriptPumpRemake(p, snap); /* khong dua vao scriptQueue: scriptPump se chay ban thuong khong snapshot */
+}
+function scriptPumpRemake(p, snap){
+  syncScriptRunning();
+  if(scriptActive>=DIR_CHAIN_MAX){ setTimeout(()=>scriptPumpRemake(p,snap), 1500); return; }
+  p.scriptQueued=false; scriptActive++; liveChains.add(p.id); syncScriptRunning(); save(); renderProjects();
+  (async()=>{ let ok=false;
+    try{ ok=await scriptIntoProject(p, scriptProdFor(p), scriptStFor(p)); }
+    catch(e){ ok=false; toast('Đạo diễn lỗi ở dự án "'+String(p.name||'').slice(0,40)+'": '+String((e&&e.message)||e).slice(0,140)+' — đã giữ nguyên kịch bản cũ', 7000); }
+    if(!ok || p.scriptMode==='fallback'){
+      p.scriptMode=snap.scriptMode; p.schema=snap.schema; p.script2=snap.script2; p.anchorPrompt=snap.anchorPrompt;
+      p.promptsPending=snap.promptsPending; p.sceneDur=snap.sceneDur; p.fashionMode=snap.fashionMode;
+      snap.segs.forEach((sv,i)=>{ const sg=p.segments[i]; if(sg) Object.assign(sg, sv); });
+      if(ok) toast('Đạo diễn chưa viết được kịch bản mới — đã giữ nguyên kịch bản cũ', 6000);
+    } else {
+      toast('Đã tạo lại kịch bản theo mẫu "'+projTplName(p)+'" ✓');
+    }
+    try{ syncPromptDialogue(p); }catch(e){}
+    p.scriptBusy=false; liveChains.delete(p.id); scriptActive--; save(); renderProjects(); scriptPump();
+  })();
+}
+Object.assign(window.App,{ createProjectsOnly, makeScript, remakeScript });
 
 async function stopAll(){
   batchStop=true;
