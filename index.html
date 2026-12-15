@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.119</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.120</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1270,7 +1270,7 @@ function renderProjects(){
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}${(()=>{ const fk=p.fmtKind||(p.charMode==='none'?'story':'review'); const F=FORMATS[fk]||{name:fk,icon:'🎬'}; const C={pov:'#e8590c',review:'#2b8a3e',fashion:'#a61e4d',family:'#1971c2',drama:'#862e9c',farm:'#5f940d',travel:'#0b7285',pet:'#e67700',story:'#495057'}[fk]||'#495057'; return ' <span class="badge" style="background:'+C+';color:#fff">'+F.icon+' '+esc(F.name)+'</span>'; })()}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}<div style="margin-top:4px"><span class="badge" style="background:#26324a;color:#a8c7fa">📝 Mẫu: ${esc(projTplName(p))}</span></div></div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':''}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':(bulkRun.active&&bulkRun.queue.includes(p.id)?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ hàng loạt (vị trí '+(bulkRun.queue.indexOf(p.id)+1)+')</div>':(bulkRun.done.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">✅ Hàng loạt xong</div>':(bulkRun.failed.includes(p.id)?'<div style="color:#e05252;font-weight:600;margin-top:4px">⛔ Hàng loạt dừng lỗi</div>':'')))}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -2912,7 +2912,7 @@ function driveOneProject(p){ if(__autoWarming) return; /* V10.100: dang tu lam n
   }
   p.autoRun=false; save(); toast('🎉 Dự án "'+p.name+'" chạy xong hết rồi!'); paintRunAll();
 }
-/* ===== V10.58: chạy hàng loạt nhiều dự án (tab Xưởng) — TD chốt 30/11, song song tối đa 3, có tuỳ chọn 1–3 ===== */
+/* ===== V10.58: chạy hàng loạt nhiều dự án (tab Xưởng). V10.120 (TD chốt 15/12): xếp hàng TUẦN TỰ từng dự án, xong mới tới dự án kế; không tự làm nóng Flow (tránh burst bị Google flag như 14/12). ===== */
 let bulkSel={};
 let bulkRun={active:false, queue:[], running:[], done:[], failed:[], conc:2};
 let __lastVidPhaseAt=0; /* V10.64 (đính chính): mốc dự án gần nhất bước vào khâu GEN VIDEO trong lượt loạt */
@@ -2925,14 +2925,13 @@ function setBulkConc(v){ S.settings.bulkConc=Math.max(1, Math.min(3, parseInt(v,
 function bulkEst(){ const ids=Object.keys(bulkSel).filter(id=>S.projects.some(p=>p.id===id)); let vids=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); (p.segments||[]).forEach(s=>{ if(s.vid&&s.vid.status!=='done') vids++; }); }); return { n:ids.length, vids, lo:vids*8, hi:vids*24 }; }
 function bulkBarHTML(){
   if(!S.projects.length) return '';
-  const e=bulkEst(); const conc=Math.max(1, Math.min(3, S.settings.bulkConc||2));
+  const e=bulkEst();
   const runInfo=bulkRun.active? `<div style="margin-top:6px;color:#27b45e;font-weight:600">⚡ Đang chạy hàng loạt: ${bulkRun.running.length} đang chạy · ${bulkRun.queue.length} đang chờ · ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : ((bulkRun.done.length||bulkRun.failed.length)? `<div class="muted" style="margin-top:6px">Lượt hàng loạt gần nhất: ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : '');
   return lockBannerHTML() + `<div class="card"><h3>⚡ Chạy hàng loạt nhiều dự án</h3>
-    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — app tự chạy toàn trình cho từng dự án (ảnh chuẩn → ảnh → video → ghép). Ảnh chuẩn + ảnh của các dự án chạy ĐỒNG LOẠT; riêng khâu GEN VIDEO vào so le — mỗi dự án cách dự án trước 2 phút 30 giây — để không dồn lệnh video lên cầu Flow.</p>
+    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — app xếp hàng chạy TUẦN TỰ từng dự án (ảnh chuẩn → ảnh → video → ghép), xong hẳn dự án này mới tới dự án kế, không chạy song song và không tự làm nóng Flow, để tránh dồn lệnh làm Google gắn cờ như hôm qua.</p>
     <div class="btnrow" style="margin-top:8px">
       <button class="btn small" onclick="App.bulkSelectScripted()">☑ Chọn tất cả đã có kịch bản</button>
       <button class="btn small" onclick="App.bulkClearSel()">Bỏ chọn hết</button>
-      <span class="muted">Tối đa chạy cùng lúc: <select onchange="App.setBulkConc(this.value)">${[1,2,3].map(n=>`<option value="${n}" ${conc===n?'selected':''}>${n} dự án</option>`).join('')}</select></span>
     </div>
     <div class="muted" style="margin-top:6px">Đã chọn <b>${e.n}</b> dự án · còn <b>${e.vids}</b> video chưa gen · ước lượng ≈ <b>${e.lo}–${e.hi}</b> credits</div>
     <div class="btnrow" style="margin-top:8px">
@@ -2943,13 +2942,13 @@ function bulkBarHTML(){
 async function bulkRunStart(){
   if(bulkRun.active){ toast('Đang có lượt chạy hàng loạt — dừng lượt đó trước'); return; }
   if(batchRunning||scriptRunning||producingAll){ toast('Đang có tác vụ khác chạy — chờ xong đã'); return; }
-  const ids=Object.keys(bulkSel).filter(id=>{ const p=S.projects.find(x=>x.id===id); return p&&projHasScript(p)&&!(p.asmResult&&p.asmResult.status==='done'); });
+  const ids=S.projects.filter(p=>bulkSel[p.id]&&projHasScript(p)&&!(p.asmResult&&p.asmResult.status==='done')).map(p=>p.id); /* V10.120: hang doi theo thu tu hien thi */
   if(!ids.length){ toast('Chưa chọn dự án nào đủ điều kiện (đã có kịch bản, chưa ghép xong)'); return; }
-  const e=bulkEst(); const conc=Math.max(1, Math.min(3, S.settings.bulkConc||2));
-  if(!confirm('Chạy hàng loạt '+ids.length+' dự án, song song tối đa '+conc+' dự án cùng lúc?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → ghép.')) return;
-  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], conc}; __lastVidPhaseAt=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) delete p._vidPhaseAt; });
-  toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án (song song tối đa '+conc+')');
-  await autoWarmFlowBeforeGen(); /* V10.100: lam nong Flow xong moi gen hang loat */
+  const e=bulkEst();
+  if(!confirm('Chạy hàng loạt '+ids.length+' dự án theo hàng đợi TUẦN TỰ (xong dự án này mới tới dự án kế, không tự làm nóng Flow)?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → ghép.')) return;
+  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], conc:1}; __lastVidPhaseAt=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) delete p._vidPhaseAt; });
+  toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án — tuần tự từng dự án');
+  /* V10.120 (TD chot 15/12): hang loat KHONG tu lam nong Flow nua (nut lam nong tay trong Cai dat giu nguyen) */
   bulkTick(); renderProjects();
 }
 function bulkRunStop(){ if(!bulkRun.active) return; bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) p.autoRun=false; }); bulkRun={active:false, queue:[], running:[], done:bulkRun.done, failed:bulkRun.failed, conc:bulkRun.conc}; save(); renderProjects(); toast('Đã dừng lượt chạy hàng loạt'); }
@@ -2961,7 +2960,7 @@ function bulkTick(){
     const busy=(p.segments||[]).some(s=> slotBusy97(s.kf&&s.kf.status)||slotBusy97(s.vid&&s.vid.status)) || p.anchorBusy || p._drvBusy || (p.asmResult&&p.asmResult.status==='processing'&&asmBusy);
     if(!p.autoRun && !busy){ bulkRun.failed.push(id); return false; }
     return true; });
-  while(bulkRun.running.length<bulkRun.conc && bulkRun.queue.length){ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(!p) continue; bulkStartProj(p); bulkRun.running.push(id); }
+  while(bulkRun.running.length<1 && bulkRun.queue.length){ /* V10.120: tuan tu 1 du an */ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(!p) continue; bulkStartProj(p); bulkRun.running.push(id); }
   bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) driveOneProject(p); });
   if(!bulkRun.queue.length && !bulkRun.running.length){ bulkRun.active=false; save(); renderProjects(); toast('⚡ Hàng loạt kết thúc: xong '+bulkRun.done.length+' dự án'+(bulkRun.failed.length? ' · dừng lỗi '+bulkRun.failed.length+' dự án (mở từng dự án xem chi tiết)' : ' — tất cả đều xong 🎉'), 8000); return; }
   const sig=bulkRun.running.join(',')+'|'+bulkRun.queue.length+'|'+bulkRun.done.length+'|'+bulkRun.failed.length;
