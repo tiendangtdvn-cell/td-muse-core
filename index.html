@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.120</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.121</span></div><span class="lanemini" id="laneMini"></span>
   <div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -452,7 +452,7 @@
           <select id="gptChatModel"><option value="auto">auto — ChatGPT tự chọn model (khuyên dùng)</option><option value="gpt-5.6">gpt-5.6</option></select>
           <label class="fl">Model gen ảnh ChatGPT (dùng khi chọn "Gen ảnh qua ChatGPT" ở tab Xưởng)</label>
           <select id="gptImgModel"><option value="gpt-image-2">gpt-image-2</option><option value="gpt-image-2.5">gpt-image-2.5</option><option value="gpt-image-2.6">gpt-image-2.6</option></select>
-          <p class="muted" style="margin:0 0 6px">Cầu chạy bằng nick ChatGPT đã nạp trong panel chatgpt.tiendawng.dpdns.org — xưởng phải đang bật thì cầu mới sống. Đạo diễn ChatGPT lỗi thì app tự rơi xuống bể key Gemini API (nếu bể có key).</p>
+          <p class="muted" style="margin:0 0 6px">Cầu chạy bằng nick ChatGPT đã nạp trong panel chatgpt.tiendawng.dpdns.org — xưởng phải đang bật thì cầu mới sống. Đạo diễn ChatGPT lỗi thì app tự thử lại chính ChatGPT tối đa 3 lượt, không chuyển sang Gemini API.</p>
         </div>
         <div class="btnrow"><button class="btn" id="gemTest">Kiểm tra kết nối</button></div>
         <div class="log" id="gemLog" style="margin-top:8px">Chưa kiểm tra.</div>
@@ -1075,13 +1075,17 @@ async function importGptImage(url){
 async function aiChat(messages, opts){
   opts=opts||{}; const g=gemCfg();
   if(g.engine==='chatgpt'){
-    try{ return await runEngineWithNetRetry('ChatGPT', ()=>gptChatRun(messages)); }
-    catch(gptErr){
-      /* V10.78: ChatGPT lỗi thật -> rơi xuống BỂ KEY API. V10.79: đứt mạng đã được thử lại 2 lần trong runEngineWithNetRetry trước khi tới đây. */
-      const gm=gemPool();
-      if((gm.keys||[]).some(k=>k && gemKeyUsable(k))){ toast(isNetErr(gptErr) ? 'Mất mạng nhiều lần khi gọi ChatGPT — app tự chuyển xuống bể key Gemini API để hoàn thành lệnh này' : 'Đạo diễn ChatGPT lỗi — app tự chuyển xuống bể key Gemini API để hoàn thành lệnh này', 6000); return gemApiRun(messages, !!opts.json); }
-      throw gptErr;
+    /* V10.121 (TD chốt 16/12): ChatGPT lỗi thì chính ChatGPT tạo lại, tối đa 3 lượt tổng,
+       TUYỆT ĐỐI không chuyển sang bể key Gemini API. Đứt mạng vẫn được thử lại trong
+       runEngineWithNetRetry. Hết 3 lượt vẫn lỗi thì ném lỗi GPT cho luồng trên xử lý. */
+    let gptErr=null;
+    for(let attempt=1; attempt<=3; attempt++){
+      try{ return await runEngineWithNetRetry('ChatGPT', ()=>gptChatRun(messages)); }
+      catch(e){ gptErr=e;
+        if(attempt<3){ toast('Đạo diễn ChatGPT lỗi — đang thử lại ChatGPT lần '+(attempt+1)+'/3', 6000); await gemSleep(3000*attempt); }
+      }
     }
+    throw gptErr;
   }
   if(g.engine==='gemini-web'){
     try{ return await runEngineWithNetRetry('Gemini Web', ()=>gemWebRun(messages)); }
@@ -1270,7 +1274,7 @@ function renderProjects(){
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}${(()=>{ const fk=p.fmtKind||(p.charMode==='none'?'story':'review'); const F=FORMATS[fk]||{name:fk,icon:'🎬'}; const C={pov:'#e8590c',review:'#2b8a3e',fashion:'#a61e4d',family:'#1971c2',drama:'#862e9c',farm:'#5f940d',travel:'#0b7285',pet:'#e67700',story:'#495057'}[fk]||'#495057'; return ' <span class="badge" style="background:'+C+';color:#fff">'+F.icon+' '+esc(F.name)+'</span>'; })()}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}<div style="margin-top:4px"><span class="badge" style="background:#26324a;color:#a8c7fa">📝 Mẫu: ${esc(projTplName(p))}</span></div></div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>':(bulkRun.active&&bulkRun.queue.includes(p.id)?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ hàng loạt (vị trí '+(bulkRun.queue.indexOf(p.id)+1)+')</div>':(bulkRun.done.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">✅ Hàng loạt xong</div>':(bulkRun.failed.includes(p.id)?'<div style="color:#e05252;font-weight:600;margin-top:4px">⛔ Hàng loạt dừng lỗi</div>':'')))}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?(p._vidWait?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ lượt video hàng loạt</div>':'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>'):(bulkRun.active&&bulkRun.queue.includes(p.id)?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ hàng loạt (vị trí '+(bulkRun.queue.indexOf(p.id)+1)+')</div>':(bulkRun.done.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">✅ Hàng loạt xong</div>':(bulkRun.failed.includes(p.id)?'<div style="color:#e05252;font-weight:600;margin-top:4px">⛔ Hàng loạt dừng lỗi</div>':'')))}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -2844,14 +2848,17 @@ function paintRunAll(msg){
 }
 function autoFailCount(p,s,kind){ const key=p.id+':'+s.id+':'+kind; autoTries[key]=(autoTries[key]||0)+1; return autoTries[key]; }
 
-/* V10.64 (TD đính chính 01/12 14:32): CỔNG SO LE 150s — CHỈ khâu GEN VIDEO của lượt chạy loạt.
-   Ảnh chuẩn + keyframe của các dự án chạy đồng loạt như hiện tại (nhẹ). Khi một dự án bước vào khâu video,
-   dự án kế tiếp phải đợi >=150s kể từ lúc dự án trước bước vào khâu video. Ngoài lượt loạt: không áp cổng. */
+/* V10.121 (TD chốt 16/12): hàng loạt — ảnh chuẩn + ảnh loạt của TẤT CẢ dự án chạy cùng nhau;
+   chỉ khâu VIDEO tuần tự theo thứ tự hiển thị: dự án chỉ vào video khi mọi dự án đứng trước
+   trong lượt hàng loạt đã ghép xong hoặc dừng lỗi. Ngoài lượt loạt: không áp cổng. */
 function vidPhaseGate(p){
-  if(!bulkRun.active || !bulkRun.running.includes(p.id)) return true;
+  if(!bulkRun.active || !(bulkRun.order||[]).includes(p.id)) return true;
   if(p._vidPhaseAt) return true;
-  if(__lastVidPhaseAt && Date.now()-__lastVidPhaseAt<150000) return false;
-  p._vidPhaseAt=Date.now(); __lastVidPhaseAt=p._vidPhaseAt; save(); return true;
+  const idx=bulkRun.order.indexOf(p.id);
+  const cleared=bulkRun.order.slice(0,idx).every(id=>{ if(bulkRun.done.includes(id)||bulkRun.failed.includes(id)) return true;
+    const q=S.projects.find(x=>x.id===id); return !q || (q.asmResult&&q.asmResult.status==='done'); });
+  if(!cleared){ if(!p._vidWait){ p._vidWait=true; save(); } return false; }
+  p._vidWait=false; p._vidPhaseAt=Date.now(); save(); return true;
 }
 function driveOneProject(p){ if(__autoWarming) return; /* V10.100: dang tu lam nong Flow — cho nong xong moi gen */ if(p && p._healBusy) return; /* V10.64: đang tự chữa lỗi lọc thì driver đứng ngoài */
   /* V10.21 (TD chốt 24/11): Chạy hết dự án = TỰ ĐỘNG TOÀN TRÌNH, gen theo LÔ: tạo ảnh chuẩn → TỰ duyệt ảnh chuẩn → tạo ảnh loạt (bắn cả lô) → TỰ duyệt ảnh → tạo video loạt → ghép nối. Không còn dừng chờ duyệt tay. */
@@ -2897,7 +2904,7 @@ function driveOneProject(p){ if(__autoWarming) return; /* V10.100: dang tu lam n
   /* 4) Video loạt */
   const needVid=segs.filter(s=>s.vid.status!=='done');
   if(needVid.length){
-    if(!vidPhaseGate(p)){ paintRunAll('⏳ Chờ tới lượt gen video — so le 150s giữa các dự án (ảnh vẫn chạy đồng loạt)…'); return; }
+    if(!vidPhaseGate(p)){ paintRunAll('⏳ Ảnh đã xong — chờ dự án trước ghép xong mới tới lượt gen video…'); return; }
     const errSeg=needVid.find(s=>isErr(s.vid.status));
     if(errSeg && autoFailCount(p,errSeg,'vid')>2){ p.autoRun=false; save(); toast('⛔ Video "'+errSeg.title+'" lỗi nhiều lần — t dừng chạy tự động, m kiểm tra rồi bấm chạy tiếp'); paintRunAll(); return; }
     needVid.forEach((s,i)=>{ if(isErr(s.vid.status)) autoFailCount(p,s,'vid'); setTimeout(()=>{ try{ window.App.genVideo(s.id, p.id, true); }catch(e){} }, i*1200); }); /* V10.108: gian cach 1.2s/doan (nhu queueAll) + danh dau duong tu dong; khong xep hang trong flowGen nua */
@@ -2912,10 +2919,10 @@ function driveOneProject(p){ if(__autoWarming) return; /* V10.100: dang tu lam n
   }
   p.autoRun=false; save(); toast('🎉 Dự án "'+p.name+'" chạy xong hết rồi!'); paintRunAll();
 }
-/* ===== V10.58: chạy hàng loạt nhiều dự án (tab Xưởng). V10.120 (TD chốt 15/12): xếp hàng TUẦN TỰ từng dự án, xong mới tới dự án kế; không tự làm nóng Flow (tránh burst bị Google flag như 14/12). ===== */
+/* ===== V10.58: chạy hàng loạt nhiều dự án (tab Xưởng). V10.121 (TD chốt 16/12): ảnh chuẩn + ảnh loạt tất cả dự án cùng nhau, chỉ video tuần tự theo thứ tự hiển thị; không tự làm nóng Flow. ===== */
 let bulkSel={};
-let bulkRun={active:false, queue:[], running:[], done:[], failed:[], conc:2};
-let __lastVidPhaseAt=0; /* V10.64 (đính chính): mốc dự án gần nhất bước vào khâu GEN VIDEO trong lượt loạt */
+let bulkRun={active:false, queue:[], running:[], done:[], failed:[], order:[], conc:2};
+/* V10.121: bỏ cổng so le 150s, video tuần tự theo bulkRun.order */
 let __bulkSig='';
 function projHasScript(p){ return !!(p&&p.segments&&p.segments.length&&p.segments.some(s=> String((s&&s.dialogue)||'').trim() || String((s&&s.promptVid)||'').trim())); }
 function bulkToggle(id, on){ if(on) bulkSel[id]=true; else delete bulkSel[id]; renderProjects(); }
@@ -2928,7 +2935,7 @@ function bulkBarHTML(){
   const e=bulkEst();
   const runInfo=bulkRun.active? `<div style="margin-top:6px;color:#27b45e;font-weight:600">⚡ Đang chạy hàng loạt: ${bulkRun.running.length} đang chạy · ${bulkRun.queue.length} đang chờ · ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : ((bulkRun.done.length||bulkRun.failed.length)? `<div class="muted" style="margin-top:6px">Lượt hàng loạt gần nhất: ✅ ${bulkRun.done.length} xong · ⛔ ${bulkRun.failed.length} dừng lỗi</div>` : '');
   return lockBannerHTML() + `<div class="card"><h3>⚡ Chạy hàng loạt nhiều dự án</h3>
-    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — app xếp hàng chạy TUẦN TỰ từng dự án (ảnh chuẩn → ảnh → video → ghép), xong hẳn dự án này mới tới dự án kế, không chạy song song và không tự làm nóng Flow, để tránh dồn lệnh làm Google gắn cờ như hôm qua.</p>
+    <p class="muted" style="margin-top:4px">Tích chọn các dự án đã có kịch bản — ảnh chuẩn + ảnh loạt của tất cả dự án chạy CÙNG NHAU, chỉ khâu video là tuần tự theo thứ tự hiển thị: dự án trước ghép xong (hoặc dừng lỗi) mới tới lượt video dự án sau. Không tự làm nóng Flow.</p>
     <div class="btnrow" style="margin-top:8px">
       <button class="btn small" onclick="App.bulkSelectScripted()">☑ Chọn tất cả đã có kịch bản</button>
       <button class="btn small" onclick="App.bulkClearSel()">Bỏ chọn hết</button>
@@ -2945,13 +2952,13 @@ async function bulkRunStart(){
   const ids=S.projects.filter(p=>bulkSel[p.id]&&projHasScript(p)&&!(p.asmResult&&p.asmResult.status==='done')).map(p=>p.id); /* V10.120: hang doi theo thu tu hien thi */
   if(!ids.length){ toast('Chưa chọn dự án nào đủ điều kiện (đã có kịch bản, chưa ghép xong)'); return; }
   const e=bulkEst();
-  if(!confirm('Chạy hàng loạt '+ids.length+' dự án theo hàng đợi TUẦN TỰ (xong dự án này mới tới dự án kế, không tự làm nóng Flow)?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → ghép.')) return;
-  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], conc:1}; __lastVidPhaseAt=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) delete p._vidPhaseAt; });
-  toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án — tuần tự từng dự án');
+  if(!confirm('Chạy hàng loạt '+ids.length+' dự án: ảnh chuẩn + ảnh loạt tất cả cùng nhau, video tuần tự theo thứ tự hiển thị (không tự làm nóng Flow)?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → ghép.')) return;
+  bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], order:[...ids], conc:ids.length}; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p){ delete p._vidPhaseAt; p._vidWait=false; } });
+  toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án — ảnh cùng nhau, video tuần tự');
   /* V10.120 (TD chot 15/12): hang loat KHONG tu lam nong Flow nua (nut lam nong tay trong Cai dat giu nguyen) */
   bulkTick(); renderProjects();
 }
-function bulkRunStop(){ if(!bulkRun.active) return; bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) p.autoRun=false; }); bulkRun={active:false, queue:[], running:[], done:bulkRun.done, failed:bulkRun.failed, conc:bulkRun.conc}; save(); renderProjects(); toast('Đã dừng lượt chạy hàng loạt'); }
+function bulkRunStop(){ if(!bulkRun.active) return; bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) p.autoRun=false; }); bulkRun={active:false, queue:[], running:[], done:bulkRun.done, failed:bulkRun.failed, order:[], conc:bulkRun.conc}; save(); renderProjects(); toast('Đã dừng lượt chạy hàng loạt'); }
 function bulkStartProj(p){ Object.keys(autoTries).forEach(k=>{ if(k.indexOf(p.id+':')===0) delete autoTries[k]; }); p._anchorTried=false; p._anchorFails=0; p.autoRun=true; save(); }
 function bulkTick(){
   if(!bulkRun.active) return;
@@ -2960,7 +2967,7 @@ function bulkTick(){
     const busy=(p.segments||[]).some(s=> slotBusy97(s.kf&&s.kf.status)||slotBusy97(s.vid&&s.vid.status)) || p.anchorBusy || p._drvBusy || (p.asmResult&&p.asmResult.status==='processing'&&asmBusy);
     if(!p.autoRun && !busy){ bulkRun.failed.push(id); return false; }
     return true; });
-  while(bulkRun.running.length<1 && bulkRun.queue.length){ /* V10.120: tuan tu 1 du an */ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(!p) continue; bulkStartProj(p); bulkRun.running.push(id); }
+  while(bulkRun.queue.length){ /* V10.121: tat ca du an vao running cung luc, video tuan tu qua vidPhaseGate */ const id=bulkRun.queue.shift(); const p=S.projects.find(x=>x.id===id); if(!p) continue; bulkStartProj(p); bulkRun.running.push(id); }
   bulkRun.running.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p) driveOneProject(p); });
   if(!bulkRun.queue.length && !bulkRun.running.length){ bulkRun.active=false; save(); renderProjects(); toast('⚡ Hàng loạt kết thúc: xong '+bulkRun.done.length+' dự án'+(bulkRun.failed.length? ' · dừng lỗi '+bulkRun.failed.length+' dự án (mở từng dự án xem chi tiết)' : ' — tất cả đều xong 🎉'), 8000); return; }
   const sig=bulkRun.running.join(',')+'|'+bulkRun.queue.length+'|'+bulkRun.done.length+'|'+bulkRun.failed.length;
