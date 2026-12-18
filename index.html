@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.123</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.124</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -562,7 +562,7 @@ function save(){ clearTimeout(saveTimer); saveTimer=setTimeout(async ()=>{ const
 const DEFAULT_WORKER='https://tdstudio.tiendang-tdvn.workers.dev';
 const DEFAULT_GEMWEB_URL='https://gw.tiendawng.dpdns.org';
 function cfg(){ return { url:((localStorage.getItem(LS_URL)||'').trim()||DEFAULT_WORKER).replace(/\/+$/,''), key:((localStorage.getItem(LS_KEY)||'').trim()) }; }
-const HOSTS={altare:{name:"Altare",url:"https://muse.tiendawng.dpdns.org"},cs:{name:"Codespaces",url:"https://muse-cs.tiendawng.dpdns.org"}};function curHost(){return cfg().url.includes("muse-cs")?"cs":"altare"}function renderHost(){const h=curHost(),n=document.getElementById("hostName"),b=document.getElementById("hostToggle");if(n)n.textContent=HOSTS[h].name;if(b)b.textContent="⇄ "+HOSTS[h==="altare"?"cs":"altare"].name}async function hostHealth(){const d=document.getElementById("hostDot");if(!d)return;try{const r=await fetch(cfg().url+"/",{cache:"no-store"});d.className=r.ok?"ok":"bad"}catch(e){d.className="bad"}}function toggleHost(){const next=curHost()==="altare"?"cs":"altare";localStorage.setItem(LS_URL,HOSTS[next].url);renderHost();hostHealth();if(window.App&&App.ping)App.ping()}setTimeout(()=>{renderHost();hostHealth()},300);setInterval(hostHealth,15000);function activeProject(){ return S.projects.find(p=>p.id===S.activeId) || null; }
+const HOSTS={altare:{name:"Altare",url:"https://muse.tiendawng.dpdns.org"},cs:{name:"Codespaces",url:"https://muse-cs.tiendawng.dpdns.org"}};function curHost(){return cfg().url.includes("muse-cs")?"cs":"altare"}function renderHost(){const h=curHost(),n=document.getElementById("hostName"),b=document.getElementById("hostToggle");if(n)n.textContent=HOSTS[h].name;if(b)b.textContent="⇄ "+HOSTS[h==="altare"?"cs":"altare"].name;const c=document.getElementById("wsClock");if(c)c.style.display=h==="altare"?"none":""}async function hostHealth(){const d=document.getElementById("hostDot");if(!d)return;try{const r=await fetch(cfg().url+"/",{cache:"no-store"});d.className=r.ok?"ok":"bad"}catch(e){d.className="bad"}}function toggleHost(){const next=curHost()==="altare"?"cs":"altare";localStorage.setItem(LS_URL,HOSTS[next].url);renderHost();hostHealth();if(window.App&&App.ping)App.ping()}setTimeout(()=>{renderHost();hostHealth()},300);setInterval(hostHealth,15000);function activeProject(){ return S.projects.find(p=>p.id===S.activeId) || null; }
 
 /* ---------------- API ---------------- */
 async function api(path, opts={}){
@@ -1434,7 +1434,7 @@ async function fetchEndFrame(proj,seg){
 }
 const FINAL_LOCK=' No on-screen text, no subtitles, no captions, no banners, no buttons, no shopping-cart icons, no app interface, no new logos, no watermarks, no TikTok logo, no username text, no sparkle or star effects anywhere in the frame, and no bright or glowing phone screens — any phone in the frame must have a dark, switched-off screen or show its back to the camera.';
 function withFinalLock(p){ p=String(p||''); return /no on-screen text/i.test(p)? p : (p+FINAL_LOCK); }
-function withActingLock(proj, seg, txt){ if(/ACTING DIRECTION/.test(txt)) return txt; const idx=(proj&&proj.segments)? proj.segments.indexOf(seg) : -1; let t=txt+' ACTING DIRECTION: the woman performs like a real human TikTok creator, not a mannequin — her facial expressions change naturally with every line: raised eyebrows, widening eyes, genuine smiles and real laughter, playful surprise, convinced nods; natural head tilts, shrugs and illustrating hand gestures; warm eye contact with the camera. Never a blank stare, never a frozen face, never one single expression for the whole clip, never a plastic AI look.'; if(idx===0){ const isDirProj=proj&&((proj.scriptCtx&&proj.scriptCtx.template==='director')||proj.template==='director'); t+= isDirProj? ' HOOK PERFORMANCE: the first 3 seconds are a price-shock hook — maximum market-stall energy, wide eyes and a big delighted grin, the product held up toward the camera and already in real use in the frame from second 0; never hide the product, never open with pain or frustration.' /* V10.123: Sieu ngan — hook gia soc, san pham hien ngay */ : ' HOOK PERFORMANCE: the first 3 seconds are the hook — open with a big, scroll-stopping reaction: an exaggerated amazed or delighted expression, the product thrust toward the camera, maximum energy and a playful hint of humor, then settle into the review.'; } return t; }
+function withActingLock(proj, seg, txt){ if(/ACTING DIRECTION/.test(txt)) return txt; const idx=(proj&&proj.segments)? proj.segments.indexOf(seg) : -1; let t=txt+' ACTING DIRECTION: the woman performs like a real human TikTok creator, not a mannequin — her facial expressions change naturally with every line: raised eyebrows, widening eyes, genuine smiles and real laughter, playful surprise, convinced nods; natural head tilts, shrugs and illustrating hand gestures; warm eye contact with the camera. Never a blank stare, never a frozen face, never one single expression for the whole clip, never a plastic AI look.'; if(idx===0){ const isDirProj=proj&&((proj.scriptCtx&&proj.scriptCtx.template==='director')||proj.template==='director'); t+= isDirProj? ' HOOK PERFORMANCE: the first 3 seconds are a price-shock hook — maximum market-stall energy, wide eyes and a big delighted grin, the product held up toward the camera and already in real use in the frame from second 0; never hide the product, never open with pain or frustration.' /* V10.124: Sieu ngan — hook gia soc, san pham hien ngay */ : ' HOOK PERFORMANCE: the first 3 seconds are the hook — open with a big, scroll-stopping reaction: an exaggerated amazed or delighted expression, the product thrust toward the camera, maximum energy and a playful hint of humor, then settle into the review.'; } return t; }
 function productLockText(proj){ try{ const b=(proj.script2&&(proj.script2.bible||proj.script2))||{}; return String(b.product_lock||'').slice(0,500); }catch(e){ return ''; } }
 /* V10.15: bible của dự án v3 nằm ở script2.profile (scriptIntoProject lưu vậy) — đọc chịu cả 3 dạng bible/profile/phẳng như productLockText */
 function bibleOf(proj){ try{ const s2=(proj&&proj.script2)||{}; return s2.bible||s2.profile||s2||{}; }catch(e){ return {}; } }
@@ -2759,7 +2759,7 @@ function renderCfgStrip(){
   const dirTxt= g.engine==='muse' ? 'Muse' : (g.engine==='gemini-web' ? 'Gemini Web' : (g.engine==='chatgpt' ? 'ChatGPT' : 'Gemini'));
   const imgTxt= f.engImage==='flow' ? 'Flow' : (f.engImage==='chatgpt' ? 'ChatGPT' : 'Muse');
   const vidTxt= f.engVideo==='flow' ? (f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1') : 'Muse';
-  el.innerHTML='Đạo diễn: <b>'+dirTxt+'</b> · Ảnh: <b>'+imgTxt+'</b> · Video: <b>'+vidTxt+'</b>'+'<span id="wsClock" style="float:right" title="Thời gian xưởng (cầu Muse) đã chạy kể từ lúc bật — xưởng tự ngủ sau ~120 phút không đụng editor">'+wsClockText()+'</span>';
+  el.innerHTML='Đạo diễn: <b>'+dirTxt+'</b> · Ảnh: <b>'+imgTxt+'</b> · Video: <b>'+vidTxt+'</b>'+'<span id="wsClock" style="float:right'+(curHost()==='altare'?';display:none':'')+'" title="Thời gian xưởng (cầu Muse) đã chạy kể từ lúc bật — xưởng tự ngủ sau ~120 phút không đụng editor">'+wsClockText()+'</span>';
   const lm=document.getElementById('laneMini');
   if(lm){ let mN='—'; if(Array.isArray(poolAccounts)) mN=poolAccounts.filter(a=>a.enabled!==false).length; else if(st.accCount!=null) mN=st.accCount;
     lm.textContent='Flow: '+(flowLanes? flowLanes.enabled : '—')+' online · Muse: '+mN+' online'; }
@@ -3002,8 +3002,8 @@ function dialogueBand(dur){ dur=dur||10; return { wMin:Math.round(dur*5.0), wMax
 /* V10.119 (TD chốt 15/12): MC Review (format 'review', mọi mẫu) bỏ số câu cố định và bỏ ép độ dài từng câu;
    khóa cứng TỔNG thoại mỗi cảnh 39–41 từ, số câu tự do theo nội dung. POV/thời trang/format khác giữ nguyên luật cũ. */
 function isMCReview(st){ return !!st && st.format==='review'; }
-function isSieuNgan(st){ return !!st && st.format==='review' && st.template==='director'; } /* V10.123: mau Sieu ngan (khoa director) */
-function sieuNganSt(st){ return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.123: ep co dinh 2 doan x 8s bat ke cai dat chung */
+function isSieuNgan(st){ return !!st && st.format==='review' && st.template==='director'; } /* V10.124: mau Sieu ngan (khoa director) */
+function sieuNganSt(st){ return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.124: ep co dinh 2 doan x 8s bat ke cai dat chung */
 function wordCountOf(t){ return String(t||'').trim().split(/\s+/).filter(Boolean).length; }
 function splitSentences(t){ return String(t||'').split(/(?<=[.!?…])\s+/).map(x=>x.trim()).filter(Boolean); }
 function dialogueShapeBad(t){ const ss=splitSentences(t); if(!ss.length) return false; if(ss.length<2||ss.length>4) return true; return ss.some(x=>wordCountOf(x)>12); }
@@ -3729,7 +3729,7 @@ Object.assign(window.App,{ setOpt, setOptNum, setOptBool, addCharRefs, delCharRe
 
 /* ---------------- Script generation (AI + fallback) ---------------- */
 function capWords(t,n){ const w=String(t||'').trim().split(/\s+/).filter(Boolean); return w.slice(0,n).join(' '); }
-async function genScriptAI(prod, st){ st=sieuNganSt(st); /* V10.123 */
+async function genScriptAI(prod, st){ st=sieuNganSt(st); /* V10.124 */
   const sys='Bạn là biên kịch video ngắn cho TikTok/Reels. Chỉ trả về DUY NHẤT một mảng JSON, không giải thích, không markdown.';
   const bandAI=dialogueBand(st.sceneDur||10);
   const usr=[((st.format==='review'||st.format==='pov')? 'Sản phẩm: ' : 'Chủ đề video: ')+prod.name,
@@ -3890,7 +3890,7 @@ function dialogueStartsFragment(t){
 }
 /* V10.39 (TD chốt 26/11): CHỐT CHẶN THOẠI giữa lệnh A và lệnh B. App chỉ ĐẾM theo luật câu/từ (tuyệt đối không tự sửa/cắt chữ — capWords vẫn bỏ hẳn); cảnh nào vượt thì gửi riêng thoại cảnh đó cho Gemini — đúng làn + model đạo diễn đã viết kịch bản, qua aiChat — viết lại, tối đa 2 vòng; vẫn vượt thì giữ bản ít vi phạm nhất và gắn cờ dialogueFlag cho TD quyết. Lượt sửa bị lỗi (vd cầu web 502) thì đi thẳng đường gắn cờ — không bao giờ treo luồng sản xuất. */
 function dialogueRule(dur){ dur=+dur||10; if(dur>=10) return { min:5, max:5 }; if(dur>=7) return { min:4, max:4 }; return { min:3, max:3 }; }
-function dialogueViolations(t, dur, fmt, tpl){ /* V10.119: MC Review khoa tong 39-41 tu; V10.123: Sieu ngan 35-40 tu */
+function dialogueViolations(t, dur, fmt, tpl){ /* V10.119: MC Review khoa tong 39-41 tu; V10.124: Sieu ngan 35-40 tu */
   if(fmt==='review'){ const lo=(tpl==='director')?35:39, hi=(tpl==='director')?40:41; const w=wordCountOf(t); const score= w<lo? lo-w : w>hi? w-hi : 0;
     return { ok:score===0, score, count:w, words:w, rule:{min:lo,max:hi} }; }
   const r=dialogueRule(dur); const ss=splitSentences(t); let score=0;
@@ -3935,7 +3935,7 @@ async function gateDialogueScenes(scenes, st, prod){
   }
   /* V10.56: TD bỏ luôn thông báo 'thoại dài hơn luật' — chốt chặn gắn cờ im lặng, nút Tạo lại thoại vẫn còn trên thẻ scene */
 }
-async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.123: Sieu ngan co dinh 2x8 */
+async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.124: Sieu ngan co dinh 2x8 */
   /* V10.106: lan rieng tung lenh — Lenh A chay lan dirLaneA, Lenh B chay lan dirLaneB ('' = lan chung); khoi phuc trong finally */
   const __eng0=(S.settings.gemini&&S.settings.gemini.engine)||'gemini';
   if(S.settings.dirLaneA){ if(!S.settings.gemini) S.settings.gemini={}; S.settings.gemini.engine=S.settings.dirLaneA; }
@@ -4008,7 +4008,7 @@ async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.123: Si
 }
 
 /* V10.25 lệnh 2 của đạo diễn: nhận profile + kịch bản/thoại ĐÃ CHỐT từ lệnh 1, chỉ viết prompt hình/video cho từng cảnh */
-async function genPromptsV2(prod, st, profile, scenes){ st=sieuNganSt(st); /* V10.123 */
+async function genPromptsV2(prod, st, profile, scenes){ st=sieuNganSt(st); /* V10.124 */
   const isPOV = st.format==='pov';
   const isDir = st.template==='director' && !isPOV; /* V10.103 DRAFT: mau Review — Dao dien */ /* V10.92: lệnh B POV riêng */
   const board = (st.boardMode||'board')!=='kf';
@@ -4513,7 +4513,7 @@ function genScriptFallback(prod, st){
 /* ---------------- Batch engine ---------------- */
 let batchRunning=false, batchStop=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function createAutoProject(prod, st, version){ st=sieuNganSt(st); /* V10.123: Sieu ngan 2 doan x 8s ngay tu luc tao du an */
+function createAutoProject(prod, st, version){ st=sieuNganSt(st); /* V10.124: Sieu ngan 2 doan x 8s ngay tu luc tao du an */
   const pack=st.charLib.find(c=>c.id===st.activeChar); const pack2=st.charLib.find(c=>c.id===st.char2);
   let refsChar=[];
   if(st.charMode==='review'){ refsChar = pack? [...pack.refs] : [...st.charRefs];
@@ -4605,7 +4605,7 @@ async function runBatch(){
   batchRunning=false; save(); renderBatch(); renderMonitor();
   toast('Đợt sản xuất đã kết thúc');
 }
-async function scriptIntoProject(proj, prod, st){ st=sieuNganSt(st); /* V10.123: moi duong tao/tao lai/hang loat/batch deu ep 2x8 cho Sieu ngan */
+async function scriptIntoProject(proj, prod, st){ st=sieuNganSt(st); /* V10.124: moi duong tao/tao lai/hang loat/batch deu ep 2x8 cho Sieu ngan */
   lastAiError='';
   const isFashion=(proj.fmtKind==='fashion'||st.format==='fashion');
   /* V10.80: nhãn giai đoạn của chuỗi đạo diễn thuộc dự án này (hiện trên thẻ dự án) */
@@ -4656,7 +4656,7 @@ async function fixDialogue(segId){
   const idx=p.segments.findIndex(s=>s.id===segId); if(idx<0) return;
   const sg=p.segments[idx];
   if(sg.vid && sg.vid.status==='done' && !confirm('Cảnh này đã có clip với thoại cũ. Tạo lại thoại sẽ làm thoại mới lệch với clip đã gen. Vẫn tạo lại?')) return;
-  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.123 */
+  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.124 */
   const prod={ name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'' };
   const scenes=p.segments.map(s=>({ purpose:(s.scene2&&s.scene2.purpose)||s.visual||'', scene_script:s.sceneScript||'', dialogue:s.dialogue||'', end_state:(s.scene2&&s.scene2.end_state_text)||'', prev_end_state:'', kf_prompt:s.promptKf||'', sb_prompt:s.promptSb||'', vid_prompt:s.promptVid||'' }));
   toast('Đang tạo lại thoại cho cảnh '+(idx+1)+'…');
@@ -4684,7 +4684,7 @@ Object.assign(window.App,{ fixDialogue, syncSegDialogue });
 /* V10.44: viết lại prompt còn thiếu cho dự án promptsPending — chỉ điền prompt, giữ nguyên kịch bản/thoại. */
 async function fixPrompts(){
   const p=activeProject(); if(!p) return;
-  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.123 */
+  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.124 */
   const prod={ name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'' };
   toast('Đang viết lại prompt còn thiếu…');
   let ok=false;
@@ -4710,7 +4710,7 @@ async function rescript(){
   const busy=p.segments.some(s=>['done','queued','processing'].includes(s.kf.status)||['done','queued','processing'].includes(s.vid.status));
   if(busy && !confirm('Dự án đã có keyframe/video. Soạn lại kịch bản sẽ làm nội dung lệch với hình đã tạo. Vẫn soạn lại?')) return;
   toast('Đang soạn lại kịch bản bằng AI… (có thể mất 1–2 phút)');
-  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template), format:p.fmtKind||S.settings.format }); /* V10.123 */
+  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template), format:p.fmtKind||S.settings.format }); /* V10.124 */
   const prod={ name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'' };
   try{ await scriptIntoProject(p, prod, st); }catch(e){ toast('Đạo diễn lỗi: '+String((e&&e.message)||e).slice(0,180), 7000); return; }
   save(); renderWorkspace();
@@ -4915,7 +4915,7 @@ renderControl();
 
 /* ---------------- V4: kịch bản từ ý tưởng ---------------- */
 function setSegBool(id,k,v){ const p=activeProject(); if(!p) return; const s=p.segments.find(x=>x.id===id); if(!s) return; s[k]=!!v; save(); }
-async function genScriptStructured(ctx, st, count){ st=sieuNganSt(st); if(isSieuNgan(st)) count=2; /* V10.123 */
+async function genScriptStructured(ctx, st, count){ st=sieuNganSt(st); if(isSieuNgan(st)) count=2; /* V10.124 */
   const sys='Bạn là biên kịch video ngắn TikTok/Reels. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
   const usr=[ 'Chủ đề / ý tưởng: '+ctx,
     'Mẫu kịch bản: '+(TEMPLATES[st.template]||'Review sản phẩm')+'. Số cảnh: '+count+' (mỗi cảnh đúng '+(st.sceneDur||10)+' giây).',
