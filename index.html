@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.124</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.125</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1434,7 +1434,7 @@ async function fetchEndFrame(proj,seg){
 }
 const FINAL_LOCK=' No on-screen text, no subtitles, no captions, no banners, no buttons, no shopping-cart icons, no app interface, no new logos, no watermarks, no TikTok logo, no username text, no sparkle or star effects anywhere in the frame, and no bright or glowing phone screens — any phone in the frame must have a dark, switched-off screen or show its back to the camera.';
 function withFinalLock(p){ p=String(p||''); return /no on-screen text/i.test(p)? p : (p+FINAL_LOCK); }
-function withActingLock(proj, seg, txt){ if(/ACTING DIRECTION/.test(txt)) return txt; const idx=(proj&&proj.segments)? proj.segments.indexOf(seg) : -1; let t=txt+' ACTING DIRECTION: the woman performs like a real human TikTok creator, not a mannequin — her facial expressions change naturally with every line: raised eyebrows, widening eyes, genuine smiles and real laughter, playful surprise, convinced nods; natural head tilts, shrugs and illustrating hand gestures; warm eye contact with the camera. Never a blank stare, never a frozen face, never one single expression for the whole clip, never a plastic AI look.'; if(idx===0){ const isDirProj=proj&&((proj.scriptCtx&&proj.scriptCtx.template==='director')||proj.template==='director'); t+= isDirProj? ' HOOK PERFORMANCE: the first 3 seconds are a price-shock hook — maximum market-stall energy, wide eyes and a big delighted grin, the product held up toward the camera and already in real use in the frame from second 0; never hide the product, never open with pain or frustration.' /* V10.124: Sieu ngan — hook gia soc, san pham hien ngay */ : ' HOOK PERFORMANCE: the first 3 seconds are the hook — open with a big, scroll-stopping reaction: an exaggerated amazed or delighted expression, the product thrust toward the camera, maximum energy and a playful hint of humor, then settle into the review.'; } return t; }
+function withActingLock(proj, seg, txt){ if(/ACTING DIRECTION/.test(txt)) return txt; const idx=(proj&&proj.segments)? proj.segments.indexOf(seg) : -1; let t=txt+' ACTING DIRECTION: the woman performs like a real human TikTok creator, not a mannequin — her facial expressions change naturally with every line: raised eyebrows, widening eyes, genuine smiles and real laughter, playful surprise, convinced nods; natural head tilts, shrugs and illustrating hand gestures; warm eye contact with the camera. Never a blank stare, never a frozen face, never one single expression for the whole clip, never a plastic AI look.'; if(idx===0){ const isDirProj=proj&&((proj.scriptCtx&&proj.scriptCtx.template==='director')||proj.template==='director'); t+= isDirProj? ' HOOK PERFORMANCE: the first 3 seconds are a price-shock hook — maximum market-stall energy, wide eyes and a big delighted grin, the product held up toward the camera and already in real use in the frame from second 0; never hide the product, never open with pain or frustration.' /* V10.125: Sieu ngan — hook gia soc, san pham hien ngay */ : ' HOOK PERFORMANCE: the first 3 seconds are the hook — open with a big, scroll-stopping reaction: an exaggerated amazed or delighted expression, the product thrust toward the camera, maximum energy and a playful hint of humor, then settle into the review.'; } return t; }
 function productLockText(proj){ try{ const b=(proj.script2&&(proj.script2.bible||proj.script2))||{}; return String(b.product_lock||'').slice(0,500); }catch(e){ return ''; } }
 /* V10.15: bible của dự án v3 nằm ở script2.profile (scriptIntoProject lưu vậy) — đọc chịu cả 3 dạng bible/profile/phẳng như productLockText */
 function bibleOf(proj){ try{ const s2=(proj&&proj.script2)||{}; return s2.bible||s2.profile||s2||{}; }catch(e){ return {}; } }
@@ -2157,7 +2157,7 @@ function sceneTextHTML(p,s,si){
      '<label class="fl">✨ Hiệu quả nhìn thấy</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'povEffect\',this.value)" placeholder="Hiệu quả của SP phải NHÌN THẤY ngay trong khung hình">'+esc(s.povEffect||'')+'</textarea>'+
      (si===0? '<label class="fl">🏷 Hook overlay (vẽ ở khâu ghép)</label><textarea style="min-height:32px" oninput="App.setSeg(\''+s.id+'\',\'povHook\',this.value)" placeholder="POV: ...">'+esc(s.povHook||'')+'</textarea>' : '') : '')+
      '<label class="fl">'+(isPOVp? 'Độc thoại (nếu có — tự nói với mình, ít thoại, không lip-sync)' : 'Lời thoại (nếu có — sẽ đưa vào prompt gen video)')+'</label><textarea style="min-height:44px" oninput="App.setSeg(\''+s.id+'\',\'dialogue\',this.value)" placeholder="'+(p.fmtKind==='review'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 39–41 từ mỗi đoạn, số câu tự do, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, mỗi câu 9–10 từ, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm')+'">'+esc(s.dialogue)+'</textarea>'+
-     '<div class="muted">Độ dài lời thoại: <span id="wc-'+s.id+'">'+wordCount(s.dialogue)+'</span> từ'+(p.fmtKind==='review'?' (mục tiêu 39–41 từ)':'')+'</div>'+promptDlgLineHTML(s)+
+     '<div class="muted">Độ dài lời thoại: <span id="wc-'+s.id+'">'+wordCount(s.dialogue)+'</span> từ'+(p.template==='director'?' (mục tiêu 35–40 từ)':p.fmtKind==='review'?' (mục tiêu 39–41 từ)':'')+'</div>'+promptDlgLineHTML(s)+
      '<div id="dflag-'+s.id+'" style="display:none"></div>'+
     (s.dialogueFlag? '<div class="btnrow" style="margin:2px 0 8px"><button class="btn small primary" onclick="App.fixDialogue(\''+s.id+'\')">✨ Tạo lại thoại đúng luật</button></div>' : '')+
      '<label class="fl">Góc máy</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'camera\',this.value)" placeholder="VD: Cận cảnh ngang tầm mắt, máy tĩnh">'+esc(s.camera||'')+'</textarea>'+
@@ -3002,8 +3002,8 @@ function dialogueBand(dur){ dur=dur||10; return { wMin:Math.round(dur*5.0), wMax
 /* V10.119 (TD chốt 15/12): MC Review (format 'review', mọi mẫu) bỏ số câu cố định và bỏ ép độ dài từng câu;
    khóa cứng TỔNG thoại mỗi cảnh 39–41 từ, số câu tự do theo nội dung. POV/thời trang/format khác giữ nguyên luật cũ. */
 function isMCReview(st){ return !!st && st.format==='review'; }
-function isSieuNgan(st){ return !!st && st.format==='review' && st.template==='director'; } /* V10.124: mau Sieu ngan (khoa director) */
-function sieuNganSt(st){ return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.124: ep co dinh 2 doan x 8s bat ke cai dat chung */
+function isSieuNgan(st){ return !!st && st.format==='review' && st.template==='director'; } /* V10.125: mau Sieu ngan (khoa director) */
+function sieuNganSt(st){ return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.125: ep co dinh 2 doan x 8s bat ke cai dat chung */
 function wordCountOf(t){ return String(t||'').trim().split(/\s+/).filter(Boolean).length; }
 function splitSentences(t){ return String(t||'').split(/(?<=[.!?…])\s+/).map(x=>x.trim()).filter(Boolean); }
 function dialogueShapeBad(t){ const ss=splitSentences(t); if(!ss.length) return false; if(ss.length<2||ss.length>4) return true; return ss.some(x=>wordCountOf(x)>12); }
@@ -3179,8 +3179,8 @@ function saleStyleEntry(st){
 function directorStyleEntry(st){
   if(!isSieuNgan(st) || st.dialogue===false) return '';
   return 'LUẬT RIÊNG MẪU "SIÊU NGẮN" (TD chốt 16/12 — luật này là KHUNG XƯƠNG của kịch bản, GHI ĐÈ mọi mô tả cấu trúc chung, công thức hook chung, luật đếm từ/câu chung và luật tối đa 2 điểm bán mỗi cảnh): video CỐ ĐỊNH đúng 2 ĐOẠN × 8 GIÂY (tổng 16 giây), không thêm không bớt đoạn. '
-    + 'ĐOẠN 1 — HOOK GIÁ SỐC + SẢN PHẨM ĐANG DÙNG THẬT: câu thoại đầu tiên là hook giá sốc nói ngay từ giây 0, sản phẩm HIỆN RÕ và đang được dùng thật trong khung ngay từ đầu (cấm giấu sản phẩm, cấm mở đầu bằng nỗi đau). Đạo diễn TỰ NHÌN ảnh sản phẩm + điểm bán để chọn ĐÚNG 1 trong 5 KIỂU HOOK hợp nhất với sản phẩm này, rồi BIẾN TẤU câu chữ theo sản phẩm — các câu mẫu dưới đây CHỈ là kiểu/sắc thái tham khảo, TUYỆT ĐỐI CẤM bê nguyên văn thành câu mặc định: (1) GIẢM GIÁ DỒN DẬP — lặp nhịp giảm giá tăng dần kiểu chợ vui, dồn dập mà không gào thét; (2) GIÁ GỐC TẬN XƯỞNG — mua tận gốc không qua trung gian nên giá mới mềm, bối cảnh xưởng/kho hàng nếu hợp sản phẩm; (3) GIÁ CHO LUÔN — sắc thái kiểu "giá này thì cho luôn rồi còn bán gì nữa các bác ơi"; (4) LÂU LÂU MỚI CÓ — sắc thái kiểu "lâu lâu mới có giá như này thôi, chốt ngay nha mọi người ơi"; (5) TRỢ GIÁ BAO BÌ — khuôn "Nguyên một [X] [Y] ngày hôm nay được trợ giá đặc biệt các bác ơi", trong đó X là đơn vị bao bì đạo diễn nhìn sản phẩm mà chọn cho hợp (thùng / chiếc / hộp / gói / chai / túi...), Y là tên sản phẩm NGẮN GỌN tự rút gọn — TUYỆT ĐỐI không đọc ký tự chi tiết, mã hàng hay thông số trong tên sản phẩm. GHI RÕ KIỂU ĐÃ CHỌN: cảnh 1 bắt buộc có trường "hook_type" = đúng 1 mã: "giam_gia_don_dap" (kiểu 1), "gia_goc_tan_xuong" (kiểu 2), "gia_cho_luon" (kiểu 3), "lau_lau_moi_co" (kiểu 4), "tro_gia_bao_bi" (kiểu 5). Sau câu hook, đoạn 1 nói tiếp 1–2 chức năng nổi bật nhất của sản phẩm khớp đúng hình đang dùng thật. TUYỆT ĐỐI CẤM bịa số giá, % giảm hay giá gốc; CẤM đọc giá thật trong thoại. '
-    + 'ĐOẠN 2 — MONTAGE CHỨC NĂNG + CHỐT KHUYẾN MÃI: scene_script chia thành 3 CẢNH NGẮN JUMP CUT dứt khoát, mỗi cảnh đúng MỘT chức năng / cách dùng / bối cảnh dùng KHÁC NHAU của sản phẩm và đúng MỘT hành động duy nhất (không gộp nhiều hành động vào một cảnh, không lia máy lê thê); cuối đoạn cắt về người dẫn cầm sản phẩm nói câu chốt khuyến mãi/CTA. Kịch bản cả video nói NHIỀU CHỨC NĂNG và cách dùng của sản phẩm — TUYỆT ĐỐI KHÔNG nói thông số, kích thước, cân nặng hay số đo trong thoại (thông số chỉ nằm ở điểm bán để đạo diễn hiểu sản phẩm, không đọc lên). Chức năng nào nói trong thoại thì hình ở đúng nhịp đó phải đang dùng thật chức năng đó. '
+    + 'ĐOẠN 1 — HOOK GIÁ SỐC + SẢN PHẨM ĐANG DÙNG THẬT: câu thoại đầu tiên là hook giá sốc nói ngay từ giây 0, sản phẩm HIỆN RÕ và đang được dùng thật trong khung ngay từ đầu (cấm giấu sản phẩm, cấm mở đầu bằng nỗi đau). Đạo diễn TỰ NHÌN ảnh sản phẩm + điểm bán để chọn ĐÚNG 1 trong 5 KIỂU HOOK hợp nhất với sản phẩm này, rồi BIẾN TẤU câu chữ theo sản phẩm — các câu mẫu dưới đây CHỈ là kiểu/sắc thái tham khảo, TUYỆT ĐỐI CẤM bê nguyên văn thành câu mặc định: (1) GIẢM GIÁ DỒN DẬP — lặp nhịp giảm giá tăng dần kiểu chợ vui, dồn dập mà không gào thét; (2) GIÁ GỐC TẬN XƯỞNG — mua tận gốc không qua trung gian nên giá mới mềm, bối cảnh xưởng/kho hàng nếu hợp sản phẩm; (3) GIÁ CHO LUÔN — sắc thái kiểu "giá này thì cho luôn rồi còn bán gì nữa các bác ơi"; (4) LÂU LÂU MỚI CÓ — sắc thái kiểu "lâu lâu mới có giá như này thôi, chốt ngay nha mọi người ơi"; (5) TRỢ GIÁ BAO BÌ — khuôn "Nguyên một [X] [Y] ngày hôm nay được trợ giá đặc biệt các bác ơi", trong đó X là đơn vị bao bì đạo diễn nhìn sản phẩm mà chọn cho hợp (thùng / chiếc / hộp / gói / chai / túi...), Y là tên sản phẩm NGẮN GỌN tự rút gọn — TUYỆT ĐỐI không đọc ký tự chi tiết, mã hàng hay thông số trong tên sản phẩm. GHI RÕ KIỂU ĐÃ CHỌN: cảnh 1 bắt buộc có trường "hook_type" = đúng 1 mã: "giam_gia_don_dap" (kiểu 1), "gia_goc_tan_xuong" (kiểu 2), "gia_cho_luon" (kiểu 3), "lau_lau_moi_co" (kiểu 4), "tro_gia_bao_bi" (kiểu 5). Sau câu hook, đoạn 1 nói tiếp 1–2 lợi ích/kết quả nổi bật nhất người mua nhận được, khớp nhịp hình đang dùng thật nhưng KHÔNG kể lại hành động. TUYỆT ĐỐI CẤM bịa số giá, % giảm hay giá gốc; CẤM đọc giá thật trong thoại. '
+    + 'ĐOẠN 2 — MONTAGE CHỨC NĂNG + CHỐT KHUYẾN MÃI: scene_script chia thành 3 CẢNH NGẮN JUMP CUT dứt khoát, mỗi cảnh đúng MỘT chức năng / cách dùng / bối cảnh dùng KHÁC NHAU của sản phẩm và đúng MỘT hành động duy nhất (không gộp nhiều hành động vào một cảnh, không lia máy lê thê); cuối đoạn cắt về người dẫn cầm sản phẩm nói câu chốt khuyến mãi/CTA. Kịch bản cả video nói NHIỀU CHỨC NĂNG và cách dùng của sản phẩm — TUYỆT ĐỐI KHÔNG nói thông số, kích thước, cân nặng hay số đo trong thoại (thông số chỉ nằm ở điểm bán để đạo diễn hiểu sản phẩm, không đọc lên). Chức năng nào nói trong thoại thì hình ở đúng nhịp đó phải đang dùng thật chức năng đó. LUẬT THOẠI BÁN HÀNG (TD chốt 21/12 — GHI ĐÈ cách viết thoại mô tả cảnh): hình ảnh là BẰNG CHỨNG, thoại là LỜI BÁN — TUYỆT ĐỐI CẤM thoại thuyết minh lại hành động khán giả đang nhìn thấy, cấm mở đầu câu kiểu "em đang...", "nhìn này...", "các bác thấy không...", cấm mô tả vật liệu/màu sắc/vị trí đã hiện rõ trong khung. Mỗi câu thoại một nhiệm vụ bán hàng: đoạn 1 câu đầu hook giá sốc, câu sau đánh nỗi đau hoặc lợi ích/kết quả (thứ hình không nói được: tốc độ, sự tiện, đỡ tốn công, cảm giác), câu cuối dồn chốt ưu đãi; đoạn 2 mỗi cảnh montage thoại nói KẾT QUẢ người mua nhận được khi dùng chức năng đó, không nói thao tác tay đang làm. Thoại và hình BỔ TRỢ nhau, không trùng nhau. '
     + 'THOẠI MỖI ĐOẠN KHÓA 35–40 TỪ, SỐ CÂU TỰ DO theo nội dung, mỗi câu đúng 1 ý; nhịp nói NHANH, dồn dập kiểu reviewer TikTok, liền mạch ít nghỉ — và prompt video BẮT BUỘC khóa ép nhân vật nói HẾT toàn bộ thoại trong đúng 8 giây của đoạn đó, không chừa trống giây cuối. Xưng hô chợ thân mật xuyên suốt (các bác / anh chị / em / mọi người).';
 }
 
@@ -3729,7 +3729,7 @@ Object.assign(window.App,{ setOpt, setOptNum, setOptBool, addCharRefs, delCharRe
 
 /* ---------------- Script generation (AI + fallback) ---------------- */
 function capWords(t,n){ const w=String(t||'').trim().split(/\s+/).filter(Boolean); return w.slice(0,n).join(' '); }
-async function genScriptAI(prod, st){ st=sieuNganSt(st); /* V10.124 */
+async function genScriptAI(prod, st){ st=sieuNganSt(st); /* V10.125 */
   const sys='Bạn là biên kịch video ngắn cho TikTok/Reels. Chỉ trả về DUY NHẤT một mảng JSON, không giải thích, không markdown.';
   const bandAI=dialogueBand(st.sceneDur||10);
   const usr=[((st.format==='review'||st.format==='pov')? 'Sản phẩm: ' : 'Chủ đề video: ')+prod.name,
@@ -3890,7 +3890,7 @@ function dialogueStartsFragment(t){
 }
 /* V10.39 (TD chốt 26/11): CHỐT CHẶN THOẠI giữa lệnh A và lệnh B. App chỉ ĐẾM theo luật câu/từ (tuyệt đối không tự sửa/cắt chữ — capWords vẫn bỏ hẳn); cảnh nào vượt thì gửi riêng thoại cảnh đó cho Gemini — đúng làn + model đạo diễn đã viết kịch bản, qua aiChat — viết lại, tối đa 2 vòng; vẫn vượt thì giữ bản ít vi phạm nhất và gắn cờ dialogueFlag cho TD quyết. Lượt sửa bị lỗi (vd cầu web 502) thì đi thẳng đường gắn cờ — không bao giờ treo luồng sản xuất. */
 function dialogueRule(dur){ dur=+dur||10; if(dur>=10) return { min:5, max:5 }; if(dur>=7) return { min:4, max:4 }; return { min:3, max:3 }; }
-function dialogueViolations(t, dur, fmt, tpl){ /* V10.119: MC Review khoa tong 39-41 tu; V10.124: Sieu ngan 35-40 tu */
+function dialogueViolations(t, dur, fmt, tpl){ /* V10.119: MC Review khoa tong 39-41 tu; V10.125: Sieu ngan 35-40 tu */
   if(fmt==='review'){ const lo=(tpl==='director')?35:39, hi=(tpl==='director')?40:41; const w=wordCountOf(t); const score= w<lo? lo-w : w>hi? w-hi : 0;
     return { ok:score===0, score, count:w, words:w, rule:{min:lo,max:hi} }; }
   const r=dialogueRule(dur); const ss=splitSentences(t); let score=0;
@@ -3935,7 +3935,7 @@ async function gateDialogueScenes(scenes, st, prod){
   }
   /* V10.56: TD bỏ luôn thông báo 'thoại dài hơn luật' — chốt chặn gắn cờ im lặng, nút Tạo lại thoại vẫn còn trên thẻ scene */
 }
-async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.124: Sieu ngan co dinh 2x8 */
+async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.125: Sieu ngan co dinh 2x8 */
   /* V10.106: lan rieng tung lenh — Lenh A chay lan dirLaneA, Lenh B chay lan dirLaneB ('' = lan chung); khoi phuc trong finally */
   const __eng0=(S.settings.gemini&&S.settings.gemini.engine)||'gemini';
   if(S.settings.dirLaneA){ if(!S.settings.gemini) S.settings.gemini={}; S.settings.gemini.engine=S.settings.dirLaneA; }
@@ -4008,7 +4008,7 @@ async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.124: Si
 }
 
 /* V10.25 lệnh 2 của đạo diễn: nhận profile + kịch bản/thoại ĐÃ CHỐT từ lệnh 1, chỉ viết prompt hình/video cho từng cảnh */
-async function genPromptsV2(prod, st, profile, scenes){ st=sieuNganSt(st); /* V10.124 */
+async function genPromptsV2(prod, st, profile, scenes){ st=sieuNganSt(st); /* V10.125 */
   const isPOV = st.format==='pov';
   const isDir = st.template==='director' && !isPOV; /* V10.103 DRAFT: mau Review — Dao dien */ /* V10.92: lệnh B POV riêng */
   const board = (st.boardMode||'board')!=='kf';
@@ -4513,7 +4513,7 @@ function genScriptFallback(prod, st){
 /* ---------------- Batch engine ---------------- */
 let batchRunning=false, batchStop=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function createAutoProject(prod, st, version){ st=sieuNganSt(st); /* V10.124: Sieu ngan 2 doan x 8s ngay tu luc tao du an */
+function createAutoProject(prod, st, version){ st=sieuNganSt(st); /* V10.125: Sieu ngan 2 doan x 8s ngay tu luc tao du an */
   const pack=st.charLib.find(c=>c.id===st.activeChar); const pack2=st.charLib.find(c=>c.id===st.char2);
   let refsChar=[];
   if(st.charMode==='review'){ refsChar = pack? [...pack.refs] : [...st.charRefs];
@@ -4605,7 +4605,7 @@ async function runBatch(){
   batchRunning=false; save(); renderBatch(); renderMonitor();
   toast('Đợt sản xuất đã kết thúc');
 }
-async function scriptIntoProject(proj, prod, st){ st=sieuNganSt(st); /* V10.124: moi duong tao/tao lai/hang loat/batch deu ep 2x8 cho Sieu ngan */
+async function scriptIntoProject(proj, prod, st){ st=sieuNganSt(st); /* V10.125: moi duong tao/tao lai/hang loat/batch deu ep 2x8 cho Sieu ngan */
   lastAiError='';
   const isFashion=(proj.fmtKind==='fashion'||st.format==='fashion');
   /* V10.80: nhãn giai đoạn của chuỗi đạo diễn thuộc dự án này (hiện trên thẻ dự án) */
@@ -4656,7 +4656,7 @@ async function fixDialogue(segId){
   const idx=p.segments.findIndex(s=>s.id===segId); if(idx<0) return;
   const sg=p.segments[idx];
   if(sg.vid && sg.vid.status==='done' && !confirm('Cảnh này đã có clip với thoại cũ. Tạo lại thoại sẽ làm thoại mới lệch với clip đã gen. Vẫn tạo lại?')) return;
-  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.124 */
+  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.125 */
   const prod={ name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'' };
   const scenes=p.segments.map(s=>({ purpose:(s.scene2&&s.scene2.purpose)||s.visual||'', scene_script:s.sceneScript||'', dialogue:s.dialogue||'', end_state:(s.scene2&&s.scene2.end_state_text)||'', prev_end_state:'', kf_prompt:s.promptKf||'', sb_prompt:s.promptSb||'', vid_prompt:s.promptVid||'' }));
   toast('Đang tạo lại thoại cho cảnh '+(idx+1)+'…');
@@ -4684,7 +4684,7 @@ Object.assign(window.App,{ fixDialogue, syncSegDialogue });
 /* V10.44: viết lại prompt còn thiếu cho dự án promptsPending — chỉ điền prompt, giữ nguyên kịch bản/thoại. */
 async function fixPrompts(){
   const p=activeProject(); if(!p) return;
-  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.124 */
+  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template) }); /* V10.125 */
   const prod={ name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'' };
   toast('Đang viết lại prompt còn thiếu…');
   let ok=false;
@@ -4710,7 +4710,7 @@ async function rescript(){
   const busy=p.segments.some(s=>['done','queued','processing'].includes(s.kf.status)||['done','queued','processing'].includes(s.vid.status));
   if(busy && !confirm('Dự án đã có keyframe/video. Soạn lại kịch bản sẽ làm nội dung lệch với hình đã tạo. Vẫn soạn lại?')) return;
   toast('Đang soạn lại kịch bản bằng AI… (có thể mất 1–2 phút)');
-  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template), format:p.fmtKind||S.settings.format }); /* V10.124 */
+  const st=Object.assign({}, S.settings, { scenes:p.segments.length, ratio:p.ratio||S.settings.ratio, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', template:(p.template||(p.scriptCtx&&p.scriptCtx.template)||S.settings.template), format:p.fmtKind||S.settings.format }); /* V10.125 */
   const prod={ name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'' };
   try{ await scriptIntoProject(p, prod, st); }catch(e){ toast('Đạo diễn lỗi: '+String((e&&e.message)||e).slice(0,180), 7000); return; }
   save(); renderWorkspace();
@@ -4915,7 +4915,7 @@ renderControl();
 
 /* ---------------- V4: kịch bản từ ý tưởng ---------------- */
 function setSegBool(id,k,v){ const p=activeProject(); if(!p) return; const s=p.segments.find(x=>x.id===id); if(!s) return; s[k]=!!v; save(); }
-async function genScriptStructured(ctx, st, count){ st=sieuNganSt(st); if(isSieuNgan(st)) count=2; /* V10.124 */
+async function genScriptStructured(ctx, st, count){ st=sieuNganSt(st); if(isSieuNgan(st)) count=2; /* V10.125 */
   const sys='Bạn là biên kịch video ngắn TikTok/Reels. Chỉ trả về DUY NHẤT một JSON object, không giải thích, không markdown.';
   const usr=[ 'Chủ đề / ý tưởng: '+ctx,
     'Mẫu kịch bản: '+(TEMPLATES[st.template]||'Review sản phẩm')+'. Số cảnh: '+count+' (mỗi cảnh đúng '+(st.sceneDur||10)+' giây).',
