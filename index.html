@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.131</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.132</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -416,11 +416,11 @@
       <div class="card">
         <h3>🎬 Đạo diễn — viết kịch bản & phân tích sản phẩm</h3>
         <label class="fl">Đạo diễn chính</label>
-        <select id="gemEngine"><option value="gemini">Gemini (đạo diễn chính)</option><option value="gemini-web">Gemini Web — nick Pro qua cầu (Hydrogen)</option><option value="muse">Muse (như cũ)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api (nick ChatGPT)</option></select>
+        <select id="gemEngine"><option value="gemini">Gemini (đạo diễn chính)</option><option value="gemini-web">Gemini Web — nick Pro qua cầu (Hydrogen)</option><option value="muse">Muse (như cũ)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api (nick ChatGPT)</option><option value="a6api">A6API (gpt-6.2-sol, chậm ~3 phút/lệnh)</option></select>
         <label class="fl">Lệnh A — viết kịch bản</label>
-        <select id="dirLaneA"><option value="">Theo làn chung (đạo diễn chính)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api</option><option value="gemini">Gemini API — nhanh, rẻ</option><option value="gemini-web">Gemini Web (Hydrogen)</option><option value="muse">Muse</option></select>
+        <select id="dirLaneA"><option value="">Theo làn chung (đạo diễn chính)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api</option><option value="gemini">Gemini API — nhanh, rẻ</option><option value="gemini-web">Gemini Web (Hydrogen)</option><option value="muse">Muse</option><option value="a6api">A6API (gpt-6.2-sol, chậm ~3 phút/lệnh)</option></select>
         <label class="fl">Lệnh B — viết prompt hình/video</label>
-        <select id="dirLaneB"><option value="">Theo làn chung (đạo diễn chính)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api</option><option value="gemini">Gemini API — nhanh, rẻ</option><option value="gemini-web">Gemini Web (Hydrogen)</option><option value="muse">Muse</option></select>
+        <select id="dirLaneB"><option value="">Theo làn chung (đạo diễn chính)</option><option value="chatgpt">ChatGPT — qua cầu chatgpt2api</option><option value="gemini">Gemini API — nhanh, rẻ</option><option value="gemini-web">Gemini Web (Hydrogen)</option><option value="muse">Muse</option><option value="a6api">A6API (gpt-6.2-sol, chậm ~3 phút/lệnh)</option></select>
         <p class="muted" style="margin:0 0 6px">Để trống thì 2 lệnh chạy cùng làn chung ở trên. Ví dụ đã test thật: Lệnh A ChatGPT + Lệnh B Gemini API — kịch bản chất ChatGPT, prompt nhanh/rẻ, tổng ~94 giây.</p>
         <label class="fl">Model Gemini</label>
         <select id="gemModel"><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite — nhanh nhất, ít quá tải</option></select>
@@ -453,6 +453,11 @@
           <label class="fl">Model gen ảnh ChatGPT (dùng khi chọn "Gen ảnh qua ChatGPT" ở tab Xưởng)</label>
           <select id="gptImgModel"><option value="gpt-image-2">gpt-image-2</option><option value="gpt-image-2.5">gpt-image-2.5</option><option value="gpt-image-2.6">gpt-image-2.6</option></select>
           <p class="muted" style="margin:0 0 6px">Cầu chạy bằng nick ChatGPT đã nạp trong panel chatgpt.tiendawng.dpdns.org — xưởng phải đang bật thì cầu mới sống. Đạo diễn ChatGPT lỗi thì app tự thử lại chính ChatGPT tối đa 3 lượt, không chuyển sang Gemini API.</p>
+        </div>
+        <div id="a6CfgBox" style="display:none">
+          <label class="fl">Khóa A6API (free key — chỉ lưu trên máy này)</label>
+          <input type="password" id="a6Key" placeholder="Dán free key A6API vào đây">
+          <p class="muted" style="margin:0 0 6px">A6API là relay bên thứ ba — không gửi dữ liệu nhạy cảm qua làn này. Phải điểm danh mỗi ngày trên trang Free Tokens mới có quota free (100 lượt/ngày). Mỗi lệnh chờ ~3 phút, app chờ tối đa 10 phút/lệnh. Lỗi A6API thì app báo rõ, không tự chuyển đạo diễn khác.</p>
         </div>
         <div class="btnrow"><button class="btn" id="gemTest">Kiểm tra kết nối</button></div>
         <div class="log" id="gemLog" style="margin-top:8px">Chưa kiểm tra.</div>
@@ -1072,8 +1077,46 @@ async function importGptImage(url){
   try{ const d=await api('/v1/media/import',{method:'POST', body:JSON.stringify({url})}); if(d && d.url) return d.url; }catch(e){}
   return url;
 }
+
+/* V10.132 (TD 23/12): dao dien A6API gpt-6.2-sol goi thang tu trinh duyet (CORS mo),
+   khoa chi luu localStorage may TD, khong nhung vao HTML. Cho toi da 600s/lenh. */
+function a6Key(){ return (((S.settings&&S.settings.a6api)||{}).key||'').trim(); }
+async function a6ChatRun(messages){
+  const key=a6Key();
+  if(!key) throw new Error('Chưa nhập khóa A6API — vào Cài đặt, mục Đạo diễn, chọn A6API rồi dán free key.');
+  const msgs=(messages||[]).map(m=>{
+    let c=m.content;
+    if(Array.isArray(c)) c=c.map(x=> x&&x.type==='text' ? x.text : (x&&x.type==='image_url' ? '[Ảnh sản phẩm đính kèm — làn A6API chỉ đọc chữ, hãy dựa vào điểm bán/mô tả trong prompt]' : '')).join('\n');
+    return { role:m.role, content:String(c||'') };
+  });
+  const t0=Date.now();
+  let waitEl=document.getElementById('a6Wait');
+  if(!waitEl){ waitEl=document.createElement('div'); waitEl.id='a6Wait';
+    waitEl.style.cssText='position:fixed;left:12px;right:12px;bottom:76px;z-index:9999;background:#123524;color:#d8ffe9;border:1px solid #2e7d52;border-radius:12px;padding:10px 14px;font-size:14px;text-align:center';
+    document.body.appendChild(waitEl); }
+  const tick=()=>{ const sec=Math.round((Date.now()-t0)/1000);
+    waitEl.textContent='⏳ Đạo diễn A6API đang viết… đã chờ '+sec+' giây (thường ~3 phút/lệnh, tối đa 10 phút)'; };
+  tick(); const iv=setInterval(tick,1000);
+  const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  const to=setTimeout(()=>{ if(ctl) ctl.abort(); },600000);
+  try{
+    const res=await fetch('https://api-a6api.asia/v1/chat/completions',{ method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+key },
+      body:JSON.stringify({ model:'gpt-6.2-sol', max_tokens:8192, messages:msgs }),
+      signal: ctl?ctl.signal:undefined });
+    const data=await res.json().catch(()=>null);
+    if(!res.ok) throw new Error('A6API lỗi HTTP '+res.status+': '+String((data&&data.error&&((data.error.message)||data.error))||'').slice(0,200)+' — kiểm tra đã điểm danh hôm nay chưa / quota còn không');
+    const out=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
+    if(!out) throw new Error('A6API trả lời rỗng — thử lại sau');
+    return data;
+  }catch(e){
+    if(e&&e.name==='AbortError') throw new Error('A6API chờ quá 10 phút chưa trả lời — bấm lại thao tác để gửi lệnh mới');
+    throw e;
+  }finally{ clearInterval(iv); clearTimeout(to); if(waitEl) waitEl.remove(); }
+}
 async function aiChat(messages, opts){
   opts=opts||{}; const g=gemCfg();
+  if(g.engine==='a6api'){ return a6ChatRun(messages); }
   if(g.engine==='chatgpt'){
     /* V10.121 (TD chốt 16/12): ChatGPT lỗi thì chính ChatGPT tạo lại, tối đa 3 lượt tổng,
        TUYỆT ĐỐI không chuyển sang bể key Gemini API. Đứt mạng vẫn được thử lại trong
@@ -1107,6 +1150,7 @@ function renderGemCfg(){
   const set=__cfgSet;
   set('gemEngine', g.engine); set('gemModel', g.modelSel); set('gemModelCustom', g.modelCustom); renderGemPool();
   set('dirLaneA', S.settings.dirLaneA||''); set('dirLaneB', S.settings.dirLaneB||'');
+  set('a6Key', ((S.settings&&S.settings.a6api)||{}).key||'');
   set('gemWebKey', g.webKey); set('gemWebUrl', (S.settings.gemini&&S.settings.gemini.webUrl)||'');
   updGemWebVis();
 }
@@ -1115,6 +1159,8 @@ function updGemWebVis(){
   const sel=document.getElementById('gemEngine');
   box.style.display=(sel && sel.value==='gemini-web') ? '' : 'none';
   const gb=document.getElementById('gptCfgBox'); if(gb) gb.style.display=(sel && sel.value==='chatgpt') ? '' : 'none';
+  const ab=document.getElementById('a6CfgBox'); const la=document.getElementById('dirLaneA'), lb=document.getElementById('dirLaneB');
+  if(ab) ab.style.display=((sel&&sel.value==='a6api')||(la&&la.value==='a6api')||(lb&&lb.value==='a6api')) ? '' : 'none';
 }
 async function geminiPingOnce(model, key){
   let res;
@@ -1128,6 +1174,14 @@ async function geminiPingOnce(model, key){
 }
 async function testGemConn(){
   const lg=$('#gemLog'); const g=gemCfg();
+  if(g.engine==='a6api'){
+    if(lg) lg.textContent='Đang gọi thử A6API một câu thật (có thể chờ vài phút)...';
+    try{ const data=await a6ChatRun([{role:'user',content:'Trả lời đúng một chữ: OK'}]);
+      const out=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+      if(lg) lg.textContent= out ? '✅ A6API trả lời thật — model gpt-6.2-sol dùng được, đã điểm danh/quota ổn.' : '⚠️ A6API trả lời rỗng — thử lại sau.';
+    }catch(e){ if(lg) lg.textContent='❌ A6API chưa dùng được: '+String((e&&e.message)||e); }
+    return;
+  }
   if(g.engine==='chatgpt'){
     if(lg) lg.textContent='Đang gọi thử cầu ChatGPT một câu thật...';
     try{ const data=await gptChatRun([{role:'user',content:'Trả lời đúng một chữ: OK'}]);
@@ -2716,7 +2770,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refresh
 window.App = window.App || {}; Object.assign(window.App,{ refreshPwStatus });
 function flashSaved(){ const n=$('#saveNote'); if(n){ n.textContent='Đã lưu ✓'; clearTimeout(flashSaved._t); flashSaved._t=setTimeout(()=>{ n.textContent=''; },1600); } }
 function paintSetSummary(){ const el=$('#setSummary'); if(!el) return; const g=gemCfg(), f=flowCfg();
-  el.textContent='Đạo diễn: '+(g.engine==='muse'?'Muse':(g.engine==='gemini-web'?'Gemini Web · Hydrogen (Pro)':(g.engine==='chatgpt'?('ChatGPT · '+gptCfg().chatModel):('Gemini · '+g.model))))+' · Ảnh: '+(f.engImage==='flow'?'Flow':(f.engImage==='chatgpt'?'ChatGPT':'Muse'))+' · Video: '+(f.engVideo==='flow'?('Flow '+(f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1')):'Muse'); }
+  el.textContent='Đạo diễn: '+(g.engine==='muse'?'Muse':(g.engine==='gemini-web'?'Gemini Web · Hydrogen (Pro)':(g.engine==='a6api'?'A6API · gpt-6.2-sol':(g.engine==='chatgpt'?('ChatGPT · '+gptCfg().chatModel):('Gemini · '+g.model)))))+' · Ảnh: '+(f.engImage==='flow'?'Flow':(f.engImage==='chatgpt'?'ChatGPT':'Muse'))+' · Video: '+(f.engVideo==='flow'?('Flow '+(f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1')):'Muse'); }
 $('#cfgUrl').addEventListener('change',()=>{ localStorage.setItem(LS_URL, $('#cfgUrl').value.trim()); flashSaved(); });
 $('#cfgKey').addEventListener('change',()=>{ localStorage.setItem(LS_KEY, $('#cfgKey').value.trim()); flashSaved(); });
 $('#cfgTest').addEventListener('click',async()=>{ logTo('#cfgLog','Đang kiểm tra...'); await ping(); });
@@ -2756,7 +2810,7 @@ async function syncWsClock(){ try{ const d=await api('/v1/server-info'); if(!d |
 function renderCfgStrip(){
   const el=document.getElementById('cfgStrip'); if(!el) return;
   const st=S.settings||{}; const g=st.gemini||{}; const f=st.flow||{};
-  const dirTxt= g.engine==='muse' ? 'Muse' : (g.engine==='gemini-web' ? 'Gemini Web' : (g.engine==='chatgpt' ? 'ChatGPT' : 'Gemini'));
+  const dirTxt= g.engine==='muse' ? 'Muse' : (g.engine==='gemini-web' ? 'Gemini Web' : (g.engine==='chatgpt' ? 'ChatGPT' : (g.engine==='a6api' ? 'A6API' : 'Gemini')));
   const imgTxt= f.engImage==='flow' ? 'Flow' : (f.engImage==='chatgpt' ? 'ChatGPT' : 'Muse');
   const vidTxt= f.engVideo==='flow' ? (f.vidModel==='omni12'?'Omni 1.2':'Omni 1.1') : 'Muse';
   el.innerHTML='Đạo diễn: <b>'+dirTxt+'</b> · Ảnh: <b>'+imgTxt+'</b> · Video: <b>'+vidTxt+'</b>'+'<span id="wsClock" style="float:right'+(curHost()==='altare'?';display:none':'')+'" title="Thời gian xưởng (cầu Muse) đã chạy kể từ lúc bật — xưởng tự ngủ sau ~120 phút không đụng editor">'+wsClockText()+'</span>';
@@ -3098,6 +3152,7 @@ function saveGemCfgAuto(){ if(!S.settings.gemini) S.settings.gemini={};
   S.settings.dirLaneA=$('#dirLaneA').value; S.settings.dirLaneB=$('#dirLaneB').value;
   S.settings.gemini.model=$('#gemModel').value;
   if(__cfgPop.has('gemModelCustom')) S.settings.gemini.modelCustom=$('#gemModelCustom').value.trim();
+  if(!S.settings.a6api) S.settings.a6api={}; const ak=$('#a6Key'); if(ak&&__cfgPop.has('a6Key')) S.settings.a6api.key=ak.value.trim();
   const wk=$('#gemWebKey'); if(wk&&__cfgPop.has('gemWebKey')) S.settings.gemini.webKey=wk.value.trim();
   const wu=$('#gemWebUrl'); if(wu&&__cfgPop.has('gemWebUrl')) S.settings.gemini.webUrl=wu.value.trim();
   updGemWebVis();
@@ -3111,6 +3166,7 @@ $('#flowKey').addEventListener('input', ()=>_svDeb(saveFlowCfgAuto));
 const __fpbBtn=$('#flowPoolBtn'); if(__fpbBtn) __fpbBtn.addEventListener('click', flowPoolLoad);
 const __fpbBox=$('#flowPoolBox'); if(__fpbBox) __fpbBox.addEventListener('click', e=>{ const b=e.target.closest('button[data-lane]'); if(!b) return; b.disabled=true; flowPoolToggle(b.getAttribute('data-lane'), b.getAttribute('data-act')); });
 $('#gemModelCustom').addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
+const a6kEl=$('#a6Key'); if(a6kEl) a6kEl.addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 const gwkEl=$('#gemWebKey'); if(gwkEl) gwkEl.addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 const gwuEl=$('#gemWebUrl'); if(gwuEl) gwuEl.addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
 $('#flowTest').addEventListener('click', testFlowConn);
