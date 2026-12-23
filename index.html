@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.141</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.142</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1282,7 +1282,7 @@ function newProject(){
     idea:'', stylePara:'', caption:'', voiceDir:voiceDirText(S.settings), styleText:(STYLES[S.settings.style]||''), fmtText:fmtPromptText(S.settings), charMode:S.settings.charMode, bgText: S.settings.bgImage? '' : bgAutoText('', '', S.settings), retryLimit:S.settings.retry, exprText:emotionText(S.settings), assembly:Object.assign({}, ASM_DEFAULTS) };
   S.projects.unshift(p); S.activeId=p.id; save(); renderProjects(); renderWorkspace(); toast('Đã tạo dự án mới');
 }
-function normalizeProject(p){ /* V10.141: du an cu thieu truong moi khong duoc lam trang tab Xuong */
+function normalizeProject(p){ /* V10.142: du an cu thieu truong moi khong duoc lam trang tab Xuong */
   if(!p||typeof p!=='object') return p;
   p.id=p.id||('p'+Math.random().toString(36).slice(2,9));
   ['name','product','points','brand','category','ratio'].forEach(k=>{ if(typeof p[k]!=='string') p[k]=p[k]==null?'':String(p[k]); });
@@ -1372,7 +1372,7 @@ function stageDone(p,stage){
 function _vidSnap(){ return [...document.querySelectorAll('video')].map(v=>({ src:v.getAttribute('src')||'', t:0, play:false, _v:v })).map(o=>{ try{ o.t=o._v.currentTime||0; o.play=!o._v.paused && !o._v.ended; }catch(e){} delete o._v; return o; }).filter(o=>o.src); }
 function _vidRestore(vs){ if(!vs || !vs.length) return; const now=[...document.querySelectorAll('video')]; for(const s of vs){ const v=now.find(x=>(x.getAttribute('src')||'')===s.src); if(!v) continue; try{ if(s.t>0 && Math.abs((v.currentTime||0)-s.t)>0.25) v.currentTime=s.t; if(s.play){ const pr=v.play(); if(pr && pr.catch) pr.catch(()=>{}); } }catch(e){} } }
 /* V10.99: renderWorkspace/renderProductionZone dựng lại DOM liên tục (poll task, ghép, caption) làm <video> đang xem bị khựng — _vidSnap/_vidRestore giữ vị trí + trạng thái phát qua mỗi lần vẽ lại. */
-function renderWorkspace(){ /* V10.141: khong bao gio trang man hinh */
+function renderWorkspace(){ /* V10.142: khong bao gio trang man hinh */
   try{ renderWorkspaceInner(); }
   catch(e){ console.error('renderWorkspace',e); const ws=$('#workspace'); if(ws){ ws.classList.remove('hidden');
     ws.innerHTML='<div class="card"><h3>⚠ Dự án này lỗi hiển thị</h3><p class="muted">'+esc(e&&e.message||e)+'</p><div class="btnrow"><button class="btn small" onclick="App.closeProject()">← Tất cả dự án</button></div></div>'; } }
@@ -2003,15 +2003,15 @@ async function resumeBoardSlot(p, s){
     if(s.board.flowTaskId!==myTaskId) return;
     /* V10.14: sheet lấy về qua resume cũng QC lưới như gen thẳng — sai lưới 2×3 thì tự gen lại 1 lần bằng prompt nhấn mạnh lưới, vẫn sai thì giữ và ghi grid.ok=false */
     let grid=await checkSheetGrid(url);
-    if(grid && (grid.cols!==2||grid.rows!==3) && s.board.engine==='flow'){
+    if(grid && (grid.cols===1&&grid.rows===1) && s.board.engine==='flow'){
       try{ const ctx=await buildBoardGen(p, s); const u2=await runBoardSheetGen(p, s, ctx.prompt, ctx.imgs); /* V10.29: gen lại bằng prompt NGUYÊN VĂN, không chắp thêm hậu tố lưới */ if(u2){ url=u2; grid=await checkSheetGrid(u2); } }catch(e){}
     }
     setStage(s.board,'save'); const storedUrlB=await importFlowImage(url); /* V10.37: sheet lấy về qua resume cũng nhập kho ngay */
     s.board.url=storedUrlB; s.board.status='done'; setStage(s.board,'done'); s.board.error='';
     s.board.grid=gridStateOf(grid);
     /* V10.14: lưới sai thì KHÔNG đánh số (đóng số theo 2×3 lên sheet 2×2 sẽ ghi sai ô) — video tự lùi về khoá sheet thường */
-    s.board.numberedUrl= (s.board.grid && s.board.grid.ok===false)? '' : await numberBoardPanels(url);
-    const panels=await cropBoardPanels(url); s.board.panels=panels;
+    s.board.numberedUrl= (s.board.grid && s.board.grid.ok===false)? '' : await numberBoardPanels(url,grid);
+    const panels=await cropBoardPanels(url,grid); s.board.panels=panels;
     s.kf.url= panels[0] || storedUrlB; s.kf.status='done'; setStage(s.kf,'done'); s.kf.error='';
     save(); renderProductionZone(); toast('Storyboard (Flow) đã lấy về: '+s.title);
   }catch(e){ if(s.board.flowTaskId===myTaskId){ s.board.status='failed'; s.board.error=e.message; failStage(s.board); save(); renderProductionZone(); } }
@@ -2093,13 +2093,13 @@ function updateTaskDom(seg,kind){
 }
 
 /* ---------------- Storyboard mode (V9.4) ---------------- */
-async function cropBoardPanels(url){
+async function cropBoardPanels(url,grid){ const GC=(grid&&grid.cols)||2, GR=(grid&&grid.rows)||3;
   try{
     const dataUrl = (typeof url==='string' && url.startsWith('data:'))? url : await urlToDataURI(url);
     const img=await new Promise((res,rej)=>{ const im=new Image(); const to=setTimeout(()=>rej(new Error('crop timeout')),15000); im.onload=()=>{ clearTimeout(to); res(im); }; im.onerror=()=>{ clearTimeout(to); rej(new Error('crop load error')); }; im.src=dataUrl; });
     const W=img.naturalWidth||img.width, H=img.naturalHeight||img.height; if(!W||!H) return [];
-    const cw=Math.floor(W/2), ch=Math.floor(H/3), panels=[];
-    for(let r=0;r<3;r++) for(let c=0;c<2;c++){
+    const cw=Math.floor(W/GC), ch=Math.floor(H/GR), panels=[];
+    for(let r=0;r<GR;r++) for(let c=0;c<GC;c++){
       const cv=document.createElement('canvas'); const sc=Math.min(1, 480/cw); cv.width=Math.max(2,Math.round(cw*sc)); cv.height=Math.max(2,Math.round(ch*sc));
       const ctx=cv.getContext('2d'); if(!ctx) return [];
       ctx.drawImage(img, c*cw, r*ch, cw, ch, 0, 0, cv.width, cv.height);
@@ -2110,7 +2110,7 @@ async function cropBoardPanels(url){
 }
 /* V10.13: app TỰ đánh số 1–6 lên BẢN SAO của sheet (góc trên-trái từng ô) để prompt video chỉ dẫn theo đúng số ô.
    Sheet gốc (board.url) giữ sạch — bản đánh số lưu riêng ở board.numberedUrl. Mọi lỗi ở bước này đều KHÔNG chặn gen: trả '' và video dùng sheet sạch như cũ. */
-async function numberBoardPanels(url){
+async function numberBoardPanels(url,grid){ const GC=(grid&&grid.cols)||2, GR=(grid&&grid.rows)||3;
   try{
     const dataUrl = (typeof url==='string' && url.startsWith('data:'))? url : await urlToDataURI(url);
     const img=await new Promise((res,rej)=>{ const im=new Image(); const to=setTimeout(()=>rej(new Error('number timeout')),15000); im.onload=()=>{ clearTimeout(to); res(im); }; im.onerror=()=>{ clearTimeout(to); rej(new Error('number load error')); }; im.src=dataUrl; });
@@ -2118,10 +2118,10 @@ async function numberBoardPanels(url){
     const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
     const ctx=cv.getContext('2d'); if(!ctx) return '';
     ctx.drawImage(img,0,0,W,H);
-    const cw=W/2, ch=H/3, rad=Math.max(10, cw*0.045), fs=rad*1.15;
+    const cw=W/GC, ch=H/GR, rad=Math.max(10, cw*0.045), fs=rad*1.15;
     ctx.font='bold '+Math.round(fs)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-    for(let r=0;r<3;r++) for(let c=0;c<2;c++){
-      const n=r*2+c+1, cx=c*cw+rad*1.35, cy=r*ch+rad*1.35;
+    for(let r=0;r<GR;r++) for(let c=0;c<GC;c++){
+      const n=r*GC+c+1, cx=c*cw+rad*1.35, cy=r*ch+rad*1.35;
       ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2); ctx.fillStyle='rgba(0,0,0,0.62)'; ctx.fill();
       ctx.fillStyle='#ffffff'; ctx.fillText(String(n), cx, cy+fs*0.05);
     }
@@ -2141,7 +2141,7 @@ async function checkSheetGrid(url){
     return {cols:cols, rows:rows};
   }catch(e){ return null; }
 }
-function gridStateOf(g){ return g? {cols:g.cols, rows:g.rows, ok:(g.cols===2&&g.rows===3)} : null; }
+function gridStateOf(g){ return g? {cols:g.cols, rows:g.rows, ok:!(g.cols===1&&g.rows===1)} : null; }
 /* V10.14: gom việc dựng prompt + ảnh ref của 1 lượt gen sheet vào một chỗ — gen thẳng và resume dùng chung */
 async function buildBoardGen(proj, seg){
   const useAnchor= !!proj.anchorImg && !isDnProj(proj); /* V10.137 */
@@ -2157,11 +2157,11 @@ async function buildBoardGen(proj, seg){
     else if(pvB.board.url){ try{ chainRef=await urlToDataURI(pvB.board.url); }catch(e){} }
   }
   if(chainRef) imgs.push(chainRef);
-  /* V10.141: app boc cung luat luoi 2x3 len DAU prompt storyboard moi mau — sb_prompt dao dien dung nguyen van thieu luoi thi anh ra 1x1 */
-  const GRID_LOCK='STORYBOARD SHEET — GRID LAYOUT LOCK (highest priority, overrides any conflicting instruction below): generate ONE single image that is a storyboard sheet divided into a grid of EXACTLY 2 columns x 3 rows = 6 equal panels, separated by thin white gutters. Each of the 6 panels shows a DIFFERENT shot/moment of the same scene in reading order (panel 1 = opening moment, panel 6 = closing moment). The SAME character (identical face and hairstyle as the reference images), the SAME product exactly as in the product reference images, the SAME outfit, backdrop and lighting in all 6 panels. This is NOT a single portrait photo and NOT one full-frame scene — if the description below sounds like one single photo, still render it as the 6-panel grid. No text, no captions, no labels, no numbers, no logos, no watermark anywhere on the sheet. PANEL CONTENT: ';
+  /* V10.142: app boc cung luat luoi 2x3 len DAU prompt storyboard moi mau — sb_prompt dao dien dung nguyen van thieu luoi thi anh ra 1x1 */
+  const GRID_LOCK='STORYBOARD SHEET — MULTI-PANEL GRID LOCK (highest priority, overrides any conflicting instruction below): generate ONE single image that is a storyboard sheet divided into a grid of MANY panels — 6 to 9 panels total (2 columns x 3 rows = 6 panels, or 3 columns x 3 rows = 9 panels when the scene has more beats), separated by thin white gutters. More panels is better: each panel shows a DIFFERENT shot/moment of the same scene in reading order (first panel = opening moment, last panel = closing moment). The SAME character (identical face and hairstyle as the reference images), the SAME product exactly as in the product reference images, the SAME outfit, backdrop and lighting in every panel. NEVER a single-panel image, NEVER one full-frame portrait photo — if the description below sounds like one single photo, still render it as the multi-panel grid. No text, no captions, no labels, no numbers, no logos, no watermark anywhere on the sheet. PANEL CONTENT: ';
   let sbRaw=(seg.promptSb&&seg.promptSb.trim())||'';
   if(sbRaw){ sbRaw=sbRaw.replace(/\b(single|one)\s+(portrait\s+)?(photo|photograph|image|picture|frame|shot)\b/gi,'scene').replace(/full[- ]frame/gi,'panel'); }
-  const sceneDesc=sbRaw || ((seg.sceneScript&&seg.sceneScript.trim())? ('Six sequential moments of this scene: '+seg.sceneScript.trim()) : ((seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg)));
+  const sceneDesc=sbRaw || ((seg.sceneScript&&seg.sceneScript.trim())? ('Six to nine sequential moments of this scene, one panel per beat: '+seg.sceneScript.trim()) : ((seg.promptKf&&seg.promptKf.trim())||buildImagePrompt(proj,seg)));
   let prompt=GRID_LOCK+sceneDesc;
   if(isPOVb) prompt=GRID_LOCK+'FIRST-PERSON POV LOCK: every panel is shot from the user\'s own eyes looking DOWN at the work surface — only the user\'s two hands (the SAME hands and sleeves in all 6 panels) and the product; NO face, NO head, NO body, NO standing person in any panel. '+sceneDesc;
   if(dnNoChar) prompt=GRID_LOCK+'HANDS-ONLY LOCK: no face and no full person in any panel — only hands operating the product. '+sceneDesc;
@@ -2204,19 +2204,19 @@ async function genBoardInternal(proj, seg, fromRetry){
     if(!url) throw new Error('Quá thời gian chờ storyboard');
     /* V10.14: QC lưới — sheet phải đúng 2 cột × 3 hàng = 6 ô; sai thì tự gen lại ĐÚNG 1 lần với prompt nhấn mạnh lưới, vẫn sai thì giữ sheet và ghi grid.ok=false */
     let grid=await checkSheetGrid(url);
-    if(grid && (grid.cols!==2||grid.rows!==3)){
+    if(grid && (grid.cols===1&&grid.rows===1)){
       try{ const u2=await runBoardSheetGen(proj, seg, ctx.prompt, ctx.imgs); /* V10.29: gen lại bằng prompt NGUYÊN VĂN, không chắp thêm hậu tố lưới */ if(u2){ url=u2; grid=await checkSheetGrid(u2); } }catch(e){}
     }
     setStage(seg.board,'save'); const storedUrl=await importFlowImage(url); /* V10.37: nhập kho sheet ngay — link Flow hết hạn là dự án mất sheet */
     seg.board.url=storedUrl; seg.board.status='done'; setStage(seg.board,'done'); seg.board.error='';
     seg.board.grid=gridStateOf(grid);
     /* V10.14: chỉ đánh số khi lưới đạt hoặc không kết luận được — lưới sai (vd 2×2) mà đóng số theo 2×3 sẽ ghi sai ô */
-    seg.board.numberedUrl= (seg.board.grid && seg.board.grid.ok===false)? '' : await numberBoardPanels(url); // V10.13: đánh số ô lên bản sao (độc lập với cắt ô — cắt hỏng vẫn đánh số được; lỗi thì để '' và video dùng sheet sạch)
-    const panels=await cropBoardPanels(url);
+    seg.board.numberedUrl= (seg.board.grid && seg.board.grid.ok===false)? '' : await numberBoardPanels(url,grid); // V10.13: đánh số ô lên bản sao (độc lập với cắt ô — cắt hỏng vẫn đánh số được; lỗi thì để '' và video dùng sheet sạch)
+    const panels=await cropBoardPanels(url,grid);
     seg.board.panels=panels;
     seg.kf.url= panels[0] || storedUrl; seg.kf.status='done'; setStage(seg.kf,'done'); seg.kf.error='';
     save(); renderProductionZone();
-    if(seg.board.grid && seg.board.grid.ok===false) toast('⚠️ Sheet gen ra chỉ có '+seg.board.grid.cols+'×'+seg.board.grid.rows+' ô (chuẩn là 2×3 = 6 ô) — nên Gen lại storyboard: '+seg.title);
+    if(seg.board.grid && seg.board.grid.ok===false) toast('⚠️ Sheet gen ra chỉ có 1 ô (ảnh đơn, không phải storyboard nhiều ô) — nên Gen lại storyboard: '+seg.title);
     else toast('Storyboard xong: '+seg.title+(panels.length?'':' (chưa cắt được 6 ô — dùng cả sheet làm khung đầu)'));
   }catch(e){ seg.board.status='failed'; seg.board.error=e.message; seg.kf.status='failed'; seg.kf.error=e.message; failStage(seg.board); failStage(seg.kf); save(); renderProductionZone(); maybeAutoRetry(proj,seg,'board'); } finally { __flowLive.delete(__flowKey(proj,seg,'board')); }
 }
@@ -2226,7 +2226,7 @@ function boardCardHTML(p,s){
   const b=s.board||{status:'idle',url:'',panels:[],approved:false,error:''};
   const busy=['queued','processing'].includes(b.status);
   const gridBad = !!(b.grid && b.grid.ok===false);
-  const st = (gridBad && b.status==='done') ? ('<span class="err">⚠️ Sheet này chỉ có '+b.grid.cols+'×'+b.grid.rows+' ô (chuẩn là 2×3 = 6 ô) — nên Gen lại storyboard.</span>'+(b.approved?' Đã duyệt nên vẫn gen video được, nhưng video bám sheet sẽ kém chính xác.':'')) : b.status==='done' ? (b.approved?'Storyboard đã duyệt — sẵn sàng gen video.':'Storyboard đã có — xem kỹ 6 ô (ô 1 = khung đầu, ô 6 = khung cuối) rồi bấm Duyệt.') : b.status==='failed' ? '<span class="err">Lỗi: '+esc(b.error||'không rõ')+'</span>' : b.status==='processing' ? 'Đang gen storyboard...' : 'Chưa gen. Mỗi cảnh 1 sheet 6 ô — video bám theo từng ô, cảnh sau nối từ ô cuối của cảnh trước.';
+  const st = (gridBad && b.status==='done') ? ('<span class="err">⚠️ Sheet này chỉ có 1 ô (ảnh đơn) — nên Gen lại storyboard nhiều ô (6–9 ô).</span>'+(b.approved?' Đã duyệt nên vẫn gen video được, nhưng video bám sheet sẽ kém chính xác.':'')) : b.status==='done' ? (b.approved?'Storyboard đã duyệt — sẵn sàng gen video.':'Storyboard đã có — xem kỹ 6 ô (ô 1 = khung đầu, ô 6 = khung cuối) rồi bấm Duyệt.') : b.status==='failed' ? '<span class="err">Lỗi: '+esc(b.error||'không rõ')+'</span>' : b.status==='processing' ? 'Đang gen storyboard...' : 'Chưa gen. Mỗi cảnh 1 sheet 6 ô — video bám theo từng ô, cảnh sau nối từ ô cuối của cảnh trước.';
   return ''+
    '<div class="statusline">'+st+'</div>'+stageLineHTML(b,'board',s.id)+
    '<div class="btnrow">'+
@@ -3194,7 +3194,7 @@ function dangachStyleEntry(st){
    + (price>0 ? 'Giá nhập thật của SP này là '+price+' VNĐ — CHỈ kiểu 8 (Siêu thị hô giá) mới được hô đúng số giá này; mọi kiểu khác tuyệt đối không đọc giá. ' : 'Chưa nhập giá: tuyệt đối không hô/bịa số giá; riêng kiểu 8 chỉ hô số lượng/khan hiếm chung (không con số giá, không % bịa). ')
    + 'THOẠI (khi có): khóa 50–56 từ cho 10s (5,0–5,6 từ/giây ở lệnh này), 5–6 câu, mỗi câu đúng 1 ý; TUYỆT ĐỐI không kể lại hành động khán giả đang thấy, không mô tả vật liệu/màu/vị trí đã rõ trong khung — hình là bằng chứng, thoại là lời bán (kết quả, lợi ích, gỡ lo, CTA). Không thoại: dialogue="" và scene_script ghi rõ chỉ tiếng động tác thật. '
    + DN_CAMERA_VI+' '
-   + 'HÌNH ẢNH: dạng này dùng STORYBOARD sheet 6 ô, KHÔNG tạo ảnh chuẩn/anchor — anchor_prompt để trống "", profile.wardrobe/environment vẫn ghi để storyboard bám theo. '
+   + 'HÌNH ẢNH: dạng này dùng STORYBOARD sheet nhiều ô 6–9 ô (chia cảnh dày 6–9 nhịp/10s, mỗi ô một nhịp), KHÔNG tạo ảnh chuẩn/anchor — anchor_prompt để trống "", profile.wardrobe/environment vẫn ghi để storyboard bám theo. '
    + 'TRƯỜNG JSON BẮT BUỘC: object gốc phải có "dangach":{"style":<số 1-10>,"styleName":"<tên kiểu>","reason":"<lý do 1 dòng>","dialogue":<true/false>,"character":<true/false>,"duration":10,"bg":"<bối cảnh cụ thể>"} khớp đúng kịch bản đã viết; scenes có ĐÚNG 1 cảnh, scene_script chia shot theo mốc giây cộng đủ thời lượng đã chốt, mỗi shot ghi cỡ cảnh + 1 chuyển động camera + điểm cắt đỉnh + thời lượng.';
 }
 function dnChosenOf(st){ if(st&&st.dnChosen&&st.dnChosen.style) return st.dnChosen; return normalizeDaNgach(null, st||{}); }
@@ -3206,7 +3206,7 @@ function dangachPromptEntry(st){
    + 'TIMELINE vid_prompt: mỗi shot đúng 1 dòng "<từ>–<đến>s — Shot <số>: <hành động> | Camera: <cỡ cảnh mở + ĐÚNG 1 chuyển động camera (slow push-in / locked-off / gentle pan following the transformation / pull-back / hold still)> | Cut point: <cắt ngay khi hành động chạm đỉnh nào> | Duration: <thời lượng shot> | '+(ch.dialogue?'Dialogue: <thoại nguyên văn của shot>':'Sound: <tiếng động tác thật của shot>')+'"; cộng dồn mốc giây đủ đúng '+ch.duration+'s, không chừa trống. '
    + (ch.dialogue ? 'CÓ THOẠI: nhúng nguyên văn toàn bộ dialogue vào timeline đúng thứ tự, mỗi câu đúng 1 lần; khối VOICE FINISH LOCK + mốc từng câu (SENTENCE TIMING LOCK) theo luật 7 giữ nguyên, nói hết mọi chữ trước giây cuối; tiếng động tác thật nhỏ hơn thoại. ' : 'KHÔNG THOẠI (bắt buộc): vid_prompt ghi rõ "NO DIALOGUE, NO VOICEOVER, NO SPEECH — only real diegetic action sounds"; tuyệt đối không khối VOICE PROFILE/VOICE COMPLETION/VOICE FINISH LOCK, không lời thoại nào trong timeline; chỉ tiếng động tác thật (xịt, rót, lau, click, đặt đồ...) khớp từng shot. ')
    + (ch.character ? 'CÓ NHÂN VẬT: dùng nhân vật sẵn trong app — FACE + HAIR LOCK: "the adult woman\'s face and hairstyle are 100% IDENTICAL to the reference images in every frame and every shot — same face, same features and proportions, same hairstyle; never beautify, reshape, slim, age or swap her face or hair." kf_prompt/sb_prompt mở đầu đúng kiểu đã chốt, mặt + tóc khóa theo ref. ' : 'KHÔNG NGƯỜI CHỈ TAY (bắt buộc): "HANDS ONLY — NO FACE EVER: only the user\'s hands and forearms appear; NO face, NO head, NO hair, NO body, NO reflection of a person in any frame." kf_prompt/sb_prompt cũng chỉ tay + sản phẩm, tuyệt đối không mặt người; bỏ FACE LOCK/ACTING DIRECTION/HOOK PERFORMANCE cận mặt. ')
-   + 'STORYBOARD KHÔNG ẢNH CHUẨN: sb_prompt là sheet 6 ô (2 cột × 3 hàng) gen thẳng từ ảnh SP'+(ch.character?' + ảnh ref nhân vật (mặt/tóc khóa theo ref, trang phục theo profile.wardrobe)':' (chỉ tay + SP, không người)')+'; TUYỆT ĐỐI không nhắc anchor/ảnh chuẩn/IMAGE 1 trong sb_prompt, không khối REFERENCE LOCK/OUTFIT LOCK theo anchor. '
+   + 'STORYBOARD KHÔNG ẢNH CHUẨN: sb_prompt là sheet NHIỀU Ô 6–9 ô (2×3 hoặc 3×3 tuỳ số nhịp cảnh, càng nhiều ô càng nhiều cảnh càng hút, cấm 1 ô) gen thẳng từ ảnh SP'+(ch.character?' + ảnh ref nhân vật (mặt/tóc khóa theo ref, trang phục theo profile.wardrobe)':' (chỉ tay + SP, không người)')+'; TUYỆT ĐỐI không nhắc anchor/ảnh chuẩn/IMAGE 1 trong sb_prompt, không khối REFERENCE LOCK/OUTFIT LOCK theo anchor. '
    + 'Cấm chữ overlay/phụ đề/banner/nút bấm/logo mới trong khung hình (phụ đề chức năng ở kiểu 2 chỉ là ý trong scene_script, không render lên video).';
 }
 function dnApplyToPrompt(prompt, ch){
@@ -3235,7 +3235,7 @@ function mainKindRowHTML(){ if(S.settings.format!=='review') return ''; const k=
     <button class="${k==='dangach'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('dangach')">Đa Ngách Hàng</button>
     <button class="${k==='review'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('review')">Review</button>
   </div><p class="muted" style="margin:8px 2px 0">${k==='dangach'?'Đa Ngách Hàng: 1 đoạn 10s · storyboard 6 ô · không ảnh chuẩn':'Review: đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn như cũ'}</p></div>`; } /* V10.138 */
-function dangachProjectHTML(p){ /* V10.141: khoi phuc ham bi xoa o V10.139 (nguyen nhan trang tab Xuong khi mo du an) */
+function dangachProjectHTML(p){ /* V10.142: khoi phuc ham bi xoa o V10.139 (nguyen nhan trang tab Xuong khi mo du an) */
   if(!p || p.template!=='dangach') return '';
   const d=(p.dangach&&typeof p.dangach==='object')?p.dangach:{}; const sty=d.style?dnStyleById(d.style):null;
   const yn=v=>v===true?'Có':v===false?'Không':'Đạo diễn đề xuất khi tạo kịch bản';
