@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.138</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.139</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -2248,8 +2248,8 @@ function sceneTextHTML(p,s,si){
      '<label class="fl">🔊 Âm thanh / ASMR tại chỗ</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'povSounds\',this.value)" placeholder="Tiếng thao tác thật từng nhịp: click, xé, rót, gõ...">'+esc(s.povSounds||'')+'</textarea>'+
      '<label class="fl">✨ Hiệu quả nhìn thấy</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'povEffect\',this.value)" placeholder="Hiệu quả của SP phải NHÌN THẤY ngay trong khung hình">'+esc(s.povEffect||'')+'</textarea>'+
      (si===0? '<label class="fl">🏷 Hook overlay (vẽ ở khâu ghép)</label><textarea style="min-height:32px" oninput="App.setSeg(\''+s.id+'\',\'povHook\',this.value)" placeholder="POV: ...">'+esc(s.povHook||'')+'</textarea>' : '') : '')+
-     '<label class="fl">'+(isPOVp? 'Độc thoại (nếu có — tự nói với mình, ít thoại, không lip-sync)' : 'Lời thoại (nếu có — sẽ đưa vào prompt gen video)')+'</label><textarea style="min-height:44px" oninput="App.setSeg(\''+s.id+'\',\'dialogue\',this.value)" placeholder="'+(p.template==='dangach'? 'Thoại Đa Ngách Hàng: nhịp nói nhanh, tổng '+(dur>=15?'75–84 từ cả clip 15 giây':'50–56 từ cả clip 10 giây')+', mỗi câu đúng 1 ý, kết thúc bằng dấu chấm (không thoại thì để trống)' : p.template==='sieungan10'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 50–56 từ cả clip 10 giây, 5–6 câu, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : p.template==='director'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 35–40 từ mỗi đoạn 8 giây, số câu tự do, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : p.fmtKind==='review'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 39–41 từ mỗi đoạn, số câu tự do, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : p.fmtKind==='pov'? 'Độc thoại tự nói tại chỗ: tổng 40–45 từ mỗi đoạn 8 giây, câu ngắn gọn, kết thúc bằng dấu chấm' : 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, mỗi câu 9–10 từ, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm')+'">'+esc(s.dialogue)+'</textarea>'+
-     '<div class="muted">Độ dài lời thoại: <span id="wc-'+s.id+'">'+wordCount(s.dialogue)+'</span> từ'+(p.template==='dangach'?(' (mục tiêu '+(dur>=15?'75–84':'50–56')+' từ)'):p.template==='sieungan10'?' (mục tiêu 50–56 từ)':p.template==='director'?' (mục tiêu 35–40 từ)':p.fmtKind==='review'?' (mục tiêu 39–41 từ)':'')+'</div>'+promptDlgLineHTML(s)+
+     '<label class="fl">'+(isPOVp? 'Độc thoại (nếu có — tự nói với mình, ít thoại, không lip-sync)' : 'Lời thoại (nếu có — sẽ đưa vào prompt gen video)')+'</label><textarea style="min-height:44px" oninput="App.setSeg(\''+s.id+'\',\'dialogue\',this.value)" placeholder="'+(p.template==='dangach'? 'Thoại Đa Ngách Hàng: nhịp nói nhanh, tổng 50–56 từ cả clip 10 giây, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm (không thoại thì để trống)' : p.template==='sieungan10'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 50–56 từ cả clip 10 giây, 5–6 câu, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : p.template==='director'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 35–40 từ mỗi đoạn 8 giây, số câu tự do, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : p.fmtKind==='review'? 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, tổng 39–41 từ mỗi đoạn, số câu tự do, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm' : p.fmtKind==='pov'? 'Độc thoại tự nói tại chỗ: tổng 40–45 từ mỗi đoạn 8 giây, câu ngắn gọn, kết thúc bằng dấu chấm' : 'Thoại nói tự nhiên như người thật: nhịp nói nhanh, mỗi câu 9–10 từ, mỗi câu đúng 1 ý, kết thúc bằng dấu chấm')+'">'+esc(s.dialogue)+'</textarea>'+
+     '<div class="muted">Độ dài lời thoại: <span id="wc-'+s.id+'">'+wordCount(s.dialogue)+'</span> từ'+(p.template==='dangach'?(' (mục tiêu 50–56 từ)'):p.template==='sieungan10'?' (mục tiêu 50–56 từ)':p.template==='director'?' (mục tiêu 35–40 từ)':p.fmtKind==='review'?' (mục tiêu 39–41 từ)':'')+'</div>'+promptDlgLineHTML(s)+
      '<div id="dflag-'+s.id+'" style="display:none"></div>'+
     (s.dialogueFlag? '<div class="btnrow" style="margin:2px 0 8px"><button class="btn small primary" onclick="App.fixDialogue(\''+s.id+'\')">✨ Tạo lại thoại đúng luật</button></div>' : '')+
      '<label class="fl">Góc máy</label><textarea style="min-height:36px" oninput="App.setSeg(\''+s.id+'\',\'camera\',this.value)" placeholder="VD: Cận cảnh ngang tầm mắt, máy tĩnh">'+esc(s.camera||'')+'</textarea>'+
@@ -3114,7 +3114,7 @@ function isSieuNgan10(st){ return !!st && st.format==='review' && st.template===
 function isDaNgach(st){ return !!st && st.format==='review' && st.template==='dangach'; }
 const DN_STYLES=[
  {id:1,name:'Trước/Sau biến hình',fit:'tẩy rửa, đồ bếp, lau chùi',beat:'0–1,5s toàn cảnh nỗi đau cực đoan (bẩn/hỏng rõ) push-in chậm; 1,5–3s cận cầm SP rõ nhãn; 3–6,5s thao tác biến hình cận 2,8–3,7s (cảnh dài nhất, pan nhẹ theo vệt biến hình, cắt khi biến hình chạm đỉnh); 6,5–8,5s lau/hoàn thiện cận tay khóa cứng; 8,5–10s toàn cảnh kết quả sạch + người chốt, pull-back/giữ tĩnh. Cắt dày 6–8 điểm/10s.'},
- {id:2,name:'Montage chức năng',fit:'đồ đa năng nhiều ngăn/chức năng, kệ, hộp đựng',beat:'chỉ tay thao tác, mỗi cảnh đúng 1 chức năng ~1–1,5s jump cut cùng trục đổi cỡ cảnh, camera khóa cứng cảnh tay; mở ≤2s toàn bộ SP, kết toàn cảnh gọn gàng + tay chỉ/chạm chốt; 6–8 điểm cắt/10s (15s thêm chức năng, không kéo dài cảnh). Phụ đề ngắn mỗi chức năng chỉ ghi trong scene_script làm ý bán, KHÔNG render chữ lên video.'},
+ {id:2,name:'Montage chức năng',fit:'đồ đa năng nhiều ngăn/chức năng, kệ, hộp đựng',beat:'chỉ tay thao tác, mỗi cảnh đúng 1 chức năng ~1–1,5s jump cut cùng trục đổi cỡ cảnh, camera khóa cứng cảnh tay; mở ≤2s toàn bộ SP, kết toàn cảnh gọn gàng + tay chỉ/chạm chốt; 6–8 điểm cắt/10s. Phụ đề ngắn mỗi chức năng chỉ ghi trong scene_script làm ý bán, KHÔNG render chữ lên video.'},
  {id:3,name:'Đặt vào nhà',fit:'trang trí, tân gia, Tết, đồ đặt cố định trong nhà',beat:'đặt SP vào không gian thật (toàn cảnh) → cận chi tiết push-in chậm 2,8–3,7s → toàn cảnh sống pull-back giữ tĩnh 1,5–2s; cắt thưa chỉ 2–3 điểm/10s, push-in/pull-back thay cắt; ít hoặc không thoại, bán bằng không khí.'},
  {id:4,name:'Cầm tay chứng minh',fit:'đồ ăn, đồ uống, SP cầm tay dùng ngay',beat:'0–2s hook cầm SP cận mặt đưa về máy quay; 2–5,5s kết cấu cận (xé/rót/khuấy) 2,8–3,7s khóa cứng, cắt khi kết cấu chạm đỉnh (sợi kéo dài nhất/dòng chảy đầy); 5,5–8s dùng thử biểu cảm thật; 8–10s cận mặt chốt + đưa SP về máy quay.'},
  {id:5,name:'Quy trình từng bước',fit:'mỹ phẩm, dưỡng da, chăm sóc cá nhân',beat:'mỗi bước ~1s cực cận chất lỏng (giọt/dòng/muỗng), camera khóa cứng, cắt đúng khi giọt chạm da/dòng chảy chạm đỉnh; mở ≤2s mặt/SP, kết tĩnh bộ SP trên nền đẹp (kiểu duy nhất được kết không người); cắt dày 6–8 điểm/10s, không cảnh nào dưới 1s.'},
@@ -3126,9 +3126,7 @@ const DN_STYLES=[
 ];
 function dnStyleById(id){ return DN_STYLES.find(s=>s.id===+id)||null; }
 function dnControls(st){ st=st||{}; return { style:(st.dnStyle&&st.dnStyle!=='auto')?+st.dnStyle:'auto',
-  dialogue:['yes','no'].includes(st.dnDialogue)?st.dnDialogue:'auto',
-  character:['yes','no'].includes(st.dnChar)?st.dnChar:'auto',
-  dur:+st.dnDur===15?15:10, durForced:!!st.dnDurForced, bg:String(st.dnBg||'').trim() }; }
+  dialogue:'auto', character:'auto', dur:10, durForced:true, bg:'' }; } /* V10.139: ep cung 10s, thoai/nhan vat dao dien de xuat, bo nut ep */
 function dnBool(v){ if(v===true||v==='yes'||v==='co'||v==='có'||v===1) return true; if(v===false||v==='no'||v==='khong'||v==='không'||v===0) return false; return null; }
 function normalizeDaNgach(raw, st){
   const c=dnControls(st); raw=(raw&&typeof raw==='object')?raw:{};
@@ -3136,39 +3134,40 @@ function normalizeDaNgach(raw, st){
   if(!dnStyleById(sid)){ const nm=String(raw.styleName||raw.style||raw.kieu||'').toLowerCase();
     const hit=DN_STYLES.find(s=>nm && s.name.toLowerCase().includes(nm.slice(0,8))); sid=hit?hit.id:1; }
   if(c.style!=='auto' && dnStyleById(c.style)) sid=c.style; /* TD doi kieu thu cong thang dao dien */
-  const dlg=c.dialogue==='yes'?true:c.dialogue==='no'?false:(dnBool(raw.dialogue)!==null?dnBool(raw.dialogue):true);
-  const chr=c.character==='yes'?true:c.character==='no'?false:(dnBool(raw.character)!==null?dnBool(raw.character):true);
-  const dur=c.durForced?c.dur:(+raw.duration===15||+raw.dur===15?15:(+raw.duration===10||+raw.dur===10?10:c.dur));
-  const bg=c.bg||String(raw.bg||raw.background||raw.boiCanh||'').trim();
+  const preset=(st&&st.dnPreset&&+st.dnPreset.style===sid)?st.dnPreset:null; /* V10.139: de xuat tu Phan tich, chi ap khi TD giu dung kieu */
+  const dlg=(preset&&(preset.dialogue===true||preset.dialogue===false))?preset.dialogue:(dnBool(raw.dialogue)!==null?dnBool(raw.dialogue):true);
+  const chr=(preset&&(preset.character===true||preset.character===false))?preset.character:(dnBool(raw.character)!==null?dnBool(raw.character):true);
+  const dur=10; /* V10.139: ep cung 10s */
+  const bg=(preset&&preset.bg)?String(preset.bg):String(raw.bg||raw.background||raw.boiCanh||'').trim();
   const sty=dnStyleById(sid);
-  return { style:sid, styleName:sty.name, reason:String(raw.reason||raw.lyDo||'').trim().slice(0,220),
-    dialogue:dlg, character:chr, duration:dur, durForced:c.durForced, bg:bg,
+  return { style:sid, styleName:sty.name,
+    dialogue:dlg, character:chr, duration:dur, durForced:true, bg:bg, reason:(preset&&preset.reason)?String(preset.reason):String(raw.reason||raw.lyDo||'').trim().slice(0,220),
     controls:{ dnStyle:c.style, dnDialogue:c.dialogue, dnChar:c.character, dnDur:c.dur, dnDurForced:c.durForced, dnBg:c.bg } };
 }
 function dnInitial(st){ const c=dnControls(st); const sty=c.style!=='auto'?dnStyleById(c.style):null;
   return { style:sty?sty.id:null, styleName:sty?sty.name:'', reason:'',
     dialogue:c.dialogue==='yes'?true:c.dialogue==='no'?false:null,
     character:c.character==='yes'?true:c.character==='no'?false:null,
-    duration:c.dur, durForced:c.durForced, bg:c.bg,
+    duration:10, durForced:true, bg:'',
     controls:{ dnStyle:c.style, dnDialogue:c.dialogue, dnChar:c.character, dnDur:c.dur, dnDurForced:c.durForced, dnBg:c.bg } }; }
 const DN_CAMERA_VI='LUẬT CAMERA NỀN BẮT BUỘC MỌI KIỂU (học từ 18 video mẫu): push-in chậm liên tục là chuyển động chính ở cảnh giới thiệu/chứng minh; CẮT KHI HÀNH ĐỘNG CHẠM ĐỈNH, không chờ hành động kết thúc (sợi kéo dài nhất, dòng chảy đầy, bọt phủ kín, giọt chạm da); đổi cỡ cảnh bằng JUMP CUT CÙNG TRỤC (trung → cận → cực cận cùng hướng nhìn, không đổi góc 90 độ); cảnh tay thao tác CAMERA KHÓA CỨNG, chỉ tay chuyển động; pan nhẹ theo điểm đang biến hình (camera đi theo, không đi trước); kết bằng pull-back hoặc giữ tĩnh 1,5–2s, cảnh kết luôn có người hoặc thú (trừ kiểu 5 quy trình mỹ phẩm). CẤM rung tay, lia nhanh, zoom giật, đổi góc đột ngột, cảnh đứng yên không hành động quá 2s. NHỊP CẢNH: cảnh chứng minh/biến hình 2,8–3,7s là cảnh DÀI NHẤT; cảnh còn lại 1–2s; KHÔNG cảnh nào dưới 1s; giới thiệu ≤2s; dạng chứng minh cắt dày 6–8 điểm cắt/10s, dạng đặt vào nhà cắt thưa 2–3 điểm. MỖI cảnh/shot trong scene_script và prompt BẮT BUỘC ghi đủ: cỡ cảnh mở + ĐÚNG 1 chuyển động camera + điểm cắt tại đỉnh hành động + thời lượng cảnh (mốc giây).';
 function dangachStyleEntry(st){
   if(!isDaNgach(st)) return '';
   const c=dnControls(st); const price=parseInt(String(st.price||'').replace(/[^\d]/g,''),10)||0;
   const list=DN_STYLES.map(s=>s.id+'. '+s.name+' (hợp: '+s.fit+') — nhịp: '+s.beat).join('\n');
-  return 'LUẬT RIÊNG MẪU "ĐA NGÁCH HÀNG" (TD chốt 23/12 — KHUNG XƯƠNG của kịch bản, GHI ĐÈ mọi mô tả cấu trúc chung, công thức hook chung, luật đếm từ/câu chung, staging bàn giới thiệu chung và luật camera tĩnh chung): video là MỘT ĐOẠN DUY NHẤT, dọc 9:16, mặc định 10 giây, tuỳ chọn 15 giây khi sản phẩm nhiều chức năng/bước. ĐẠO DIỄN TỰ NHÌN ẢNH SẢN PHẨM + ĐIỂM BÁN để chọn ĐÚNG 1 trong 10 KIỂU KỊCH BẢN dưới đây hợp nhất với sản phẩm này, đồng thời ĐỀ XUẤT: có/không thoại, có/không nhân vật, bối cảnh cụ thể, thời lượng 10 hay 15 giây — rồi viết kịch bản ĐÚNG kiểu đã chọn (không trộn kiểu):\n'+list+'\n'
+  return 'LUẬT RIÊNG MẪU "ĐA NGÁCH HÀNG" (TD chốt 23/12 — KHUNG XƯƠNG của kịch bản, GHI ĐÈ mọi mô tả cấu trúc chung, công thức hook chung, luật đếm từ/câu chung, staging bàn giới thiệu chung và luật camera tĩnh chung): video là MỘT ĐOẠN DUY NHẤT đúng 10 giây, dọc 9:16. ĐẠO DIỄN TỰ NHÌN ẢNH SẢN PHẨM + ĐIỂM BÁN để chọn ĐÚNG 1 trong 10 KIỂU KỊCH BẢN dưới đây hợp nhất với sản phẩm này, đồng thời ĐỀ XUẤT: có/không thoại, có/không nhân vật, bối cảnh cụ thể — rồi viết kịch bản ĐÚNG kiểu đã chọn (không trộn kiểu):\n'+list+'\n'
    + 'QUYẾT ĐỊNH BẮT BUỘC TRƯỚC KHI VIẾT: chọn kiểu trước, rồi mới viết scene_script + dialogue theo đúng nhịp của kiểu đó và đúng thời lượng đã chốt. '
    + (c.style!=='auto' ? 'TD ĐÃ ĐỔI KIỂU THỦ CÔNG: bắt buộc dùng kiểu '+c.style+' ('+(dnStyleById(c.style)||{}).name+'), không tự đổi kiểu khác; reason ghi 1 dòng vì sao kiểu này hợp sản phẩm. ' : 'Kiểu do đạo diễn tự chọn; reason ghi đúng 1 dòng ngắn vì sao kiểu đó hợp sản phẩm này nhất. ')
-   + (c.dialogue==='yes' ? 'TD ÉP CÓ THOẠI: dialogue bắt buộc có thoại đầy đủ. ' : c.dialogue==='no' ? 'TD ÉP KHÔNG THOẠI: dialogue để trống "", bán bằng hình + tiếng động tác thật. ' : 'Thoại Tự động: đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). ')
-   + (c.character==='yes' ? 'TD ÉP CÓ NHÂN VẬT: dùng nhân vật sẵn trong app, khóa mặt + tóc theo ảnh ref mọi cảnh có mặt. ' : c.character==='no' ? 'TD ÉP KHÔNG NGƯỜI: chỉ thấy tay thao tác, tuyệt đối không mặt/người trong bất kỳ cảnh nào. ' : 'Nhân vật Tự động: đạo diễn đề xuất có nhân vật sẵn trong app hay chỉ tay không người, theo kiểu đã chọn. ')
-   + (c.durForced ? 'TD ĐÃ CHỐT THỜI LƯỢNG '+c.dur+' GIÂY: viết đúng '+c.dur+'s, không tự đổi. ' : 'Thời lượng mặc định 10s; chỉ đề xuất 15s khi sản phẩm thật sự nhiều chức năng/bước cần thêm cảnh (montage/quy trình), còn lại giữ 10s. ')
-   + (c.bg ? 'BỐI CẢNH TD GHI ĐÈ: dùng đúng bối cảnh "'+c.bg+'" suốt clip. ' : 'Bối cảnh do đạo diễn chọn theo kiểu (siêu thị/bếp/phòng khách/góc chết/bàn trang điểm...) — MỘT bối cảnh thật duy nhất, ánh sáng tự nhiên ấm, không phông studio; ghi cụ thể vào trường dangach.bg và profile.environment. ')
+   + 'Thoại do đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). '
+   + 'Nhân vật do đạo diễn đề xuất: có nhân vật sẵn trong app (khóa mặt + tóc theo ref) hay chỉ tay không người, theo kiểu đã chọn. '
+   + 'THỜI LƯỢNG ÉP CỨNG 10 GIÂY: viết đúng 10s, tuyệt đối không đề xuất 15s. '
+   + 'Bối cảnh do đạo diễn chọn theo kiểu (siêu thị/bếp/phòng khách/góc chết/bàn trang điểm...) — MỘT bối cảnh thật duy nhất, ánh sáng tự nhiên ấm, không phông studio; ghi cụ thể vào trường dangach.bg và profile.environment. '
    + 'ĐIỂM BÁN LÀ NGUỒN SỰ THẬT DUY NHẤT: cấm bịa giá, % giảm, thông số, công nghệ, tồn kho ngoài điểm bán + ảnh; tên sản phẩm nói chung ngắn. '
    + (price>0 ? 'Giá nhập thật của SP này là '+price+' VNĐ — CHỈ kiểu 8 (Siêu thị hô giá) mới được hô đúng số giá này; mọi kiểu khác tuyệt đối không đọc giá. ' : 'Chưa nhập giá: tuyệt đối không hô/bịa số giá; riêng kiểu 8 chỉ hô số lượng/khan hiếm chung (không con số giá, không % bịa). ')
-   + 'THOẠI (khi có): 10s khóa 50–56 từ, 15s khóa 75–84 từ (5,0–5,6 từ/giây ở lệnh này), 5–8 câu tùy thời lượng, mỗi câu đúng 1 ý; TUYỆT ĐỐI không kể lại hành động khán giả đang thấy, không mô tả vật liệu/màu/vị trí đã rõ trong khung — hình là bằng chứng, thoại là lời bán (kết quả, lợi ích, gỡ lo, CTA). Không thoại: dialogue="" và scene_script ghi rõ chỉ tiếng động tác thật. '
+   + 'THOẠI (khi có): khóa 50–56 từ cho 10s (5,0–5,6 từ/giây ở lệnh này), 5–6 câu, mỗi câu đúng 1 ý; TUYỆT ĐỐI không kể lại hành động khán giả đang thấy, không mô tả vật liệu/màu/vị trí đã rõ trong khung — hình là bằng chứng, thoại là lời bán (kết quả, lợi ích, gỡ lo, CTA). Không thoại: dialogue="" và scene_script ghi rõ chỉ tiếng động tác thật. '
    + DN_CAMERA_VI+' '
    + 'HÌNH ẢNH: dạng này dùng STORYBOARD sheet 6 ô, KHÔNG tạo ảnh chuẩn/anchor — anchor_prompt để trống "", profile.wardrobe/environment vẫn ghi để storyboard bám theo. '
-   + 'TRƯỜNG JSON BẮT BUỘC: object gốc phải có "dangach":{"style":<số 1-10>,"styleName":"<tên kiểu>","reason":"<lý do 1 dòng>","dialogue":<true/false>,"character":<true/false>,"duration":<10 hoặc 15>,"bg":"<bối cảnh cụ thể>"} khớp đúng kịch bản đã viết; scenes có ĐÚNG 1 cảnh, scene_script chia shot theo mốc giây cộng đủ thời lượng đã chốt, mỗi shot ghi cỡ cảnh + 1 chuyển động camera + điểm cắt đỉnh + thời lượng.';
+   + 'TRƯỜNG JSON BẮT BUỘC: object gốc phải có "dangach":{"style":<số 1-10>,"styleName":"<tên kiểu>","reason":"<lý do 1 dòng>","dialogue":<true/false>,"character":<true/false>,"duration":10,"bg":"<bối cảnh cụ thể>"} khớp đúng kịch bản đã viết; scenes có ĐÚNG 1 cảnh, scene_script chia shot theo mốc giây cộng đủ thời lượng đã chốt, mỗi shot ghi cỡ cảnh + 1 chuyển động camera + điểm cắt đỉnh + thời lượng.';
 }
 function dnChosenOf(st){ if(st&&st.dnChosen&&st.dnChosen.style) return st.dnChosen; return normalizeDaNgach(null, st||{}); }
 function dangachPromptEntry(st){
@@ -3200,7 +3199,7 @@ function dnBatchProd(b){ return !!b && (b.tpls||[]).includes('dangach'); }
 function mainKind(){ const st=S.settings; if(st.mainKind==='dangach'||st.mainKind==='review') return st.mainKind; return (st.template==='dangach'||(S.batch||[]).some(b=>dnBatchProd(b)))?'dangach':'review'; } /* V10.138 */
 function isDnMode(){ return S.settings.format==='review' && mainKind()==='dangach'; }
 function setMainKind(k){ if(k!=='dangach'&&k!=='review') return; const st=S.settings; st.mainKind=k; st.format='review';
-  if(k==='dangach'){ if(st.template&&st.template!=='dangach') st.prevTemplate=st.template; st.template='dangach'; st.dnDur=10; st.dnDurForced=false; st.boardMode='board'; (S.batch||[]).forEach(b=>{ b.tpls=['dangach']; }); toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để có kịch bản'); }
+  if(k==='dangach'){ if(st.template&&st.template!=='dangach') st.prevTemplate=st.template; st.template='dangach'; st.dnDur=10; st.dnDurForced=false; st.boardMode='board'; (S.batch||[]).forEach(b=>{ b.tpls=['dangach']; }); toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để chọn kiểu kịch bản'); }
   else { st.template=(st.prevTemplate&&st.prevTemplate!=='dangach')?st.prevTemplate:'review'; (S.batch||[]).forEach(b=>{ b.tpls=(b.tpls||[]).filter(t=>t!=='dangach'); if(!b.tpls.length) b.tpls=['review']; }); toast('Review: hiển thị đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn'); }
   save(); renderControl(); }
 function mainKindRowHTML(){ if(S.settings.format!=='review') return ''; const k=mainKind();
@@ -3208,98 +3207,52 @@ function mainKindRowHTML(){ if(S.settings.format!=='review') return ''; const k=
     <button class="${k==='dangach'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('dangach')">Đa Ngách Hàng</button>
     <button class="${k==='review'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('review')">Review</button>
   </div><p class="muted" style="margin:8px 2px 0">${k==='dangach'?'Đa Ngách Hàng: 1 đoạn 10s · storyboard 6 ô · không ảnh chuẩn':'Review: đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn như cũ'}</p></div>`; } /* V10.138 */
-function dnScriptBatchHTML(b){
-  const sc=b.dnScript;
-  let h='<label class="fl">📝 Kịch bản — Đa Ngách Hàng (1 đoạn · mặc định 10s · storyboard 6 ô, không ảnh chuẩn)</label>';
-  if(!sc || !sc.dangach){
-    h+='<p class="muted">Bấm <b>🔍 PHÂN TÍCH</b> ở trên: đạo diễn nhìn ảnh SP + điểm bán, tự chọn 1/10 kiểu kịch bản hợp nhất rồi viết kịch bản hiện ngay tại mục này để xem/sửa.</p>';
-    if(b.dnScriptError) h+='<p class="err">Lần phân tích trước chưa viết được kịch bản: '+esc(b.dnScriptError)+' — bấm Phân tích lại.</p>';
+function dnScriptBatchHTML(b){ /* V10.139: trong khung SP chi hien kieu + dropdown, khong kich ban/thoai */
+  const d=b.dnChoice;
+  let h='<label class="fl">🎬 Kiểu kịch bản — Đa Ngách Hàng (1 đoạn 10s · storyboard 6 ô)</label>';
+  if(!d || !d.style){
+    h+='<p class="muted">Bấm <b>🔍 PHÂN TÍCH</b>: đạo diễn nhìn ảnh SP + điểm bán, chọn 1/10 kiểu kịch bản hợp nhất hiện tại đây. Kịch bản + prompt tạo sau ở tab Xưởng khi bấm Tạo dự án.</p>';
+    if(b.dnChoiceError) h+='<p class="err">Chưa chọn được kiểu: '+esc(b.dnChoiceError)+' — bấm Phân tích lại, hoặc tự chọn kiểu ở dropdown dưới.</p>';
+    h+='<select onchange="App.setDnBatchStyle(\''+b.id+'\',this.value)" style="width:100%"><option value="">— Tự chọn kiểu (chưa phân tích) —</option>'
+      + DN_STYLES.map(x=>'<option value="'+x.id+'">'+x.id+'. '+esc(x.name)+' — '+esc(x.fit)+'</option>').join('') + '</select>';
     return h;
   }
-  const d=sc.dangach, sty=dnStyleById(d.style), seg=(sc.scenes||[])[0]||{};
+  const sty=dnStyleById(d.style);
   h+='<p style="margin:4px 0"><b>Kiểu đạo diễn chọn: '+(sty?sty.id+'. '+esc(sty.name):esc(d.styleName||''))+'</b>'+(d.reason?' — '+esc(d.reason):'')+'</p>'
-    +'<p class="muted" style="margin:4px 0">Thời lượng: <b>'+(d.duration||10)+'s</b> · Thoại: <b>'+(d.dialogue?'Có':'Không')+'</b> · Nhân vật: <b>'+(d.character?'Có (khóa mặt/tóc theo ref)':'Không — chỉ tay')+'</b> · Bối cảnh: <b>'+esc(d.bg||'đạo diễn chọn')+'</b></p>'
-    +'<label class="fl">Kịch bản cảnh (sửa được)</label><textarea style="min-height:64px" oninput="App.setDnBatchScript(\''+b.id+'\',\'scene_script\',this.value)">'+esc(seg.scene_script||'')+'</textarea>'
-    +'<label class="fl">Thoại (sửa được'+(d.dialogue?'':' — kiểu này không thoại, để trống')+')</label><textarea style="min-height:48px" oninput="App.setDnBatchScript(\''+b.id+'\',\'dialogue\',this.value)">'+esc(seg.dialogue||'')+'</textarea>'
-    +'<p class="muted">Tạo dự án là kịch bản này đi theo dự án, gen storyboard 6 ô từ ảnh SP'+(d.character?' + ref nhân vật':'')+', không tạo ảnh chuẩn.</p>';
+    +'<p class="muted" style="margin:4px 0">Thoại: <b>'+(d.dialogue?'Có':'Không')+'</b> · Nhân vật: <b>'+(d.character?'Có (khóa mặt/tóc theo ref)':'Không — chỉ tay')+'</b> · Bối cảnh: <b>'+esc(d.bg||'đạo diễn chọn khi viết kịch bản')+'</b></p>'
+    +'<label class="fl">Đổi kiểu (nếu muốn)</label><select onchange="App.setDnBatchStyle(\''+b.id+'\',this.value)" style="width:100%">'
+    + DN_STYLES.map(x=>'<option value="'+x.id+'" '+(d.style===x.id?'selected':'')+'>'+x.id+'. '+esc(x.name)+' — '+esc(x.fit)+'</option>').join('') + '</select>'
+    +'<p class="muted">Bấm Tạo dự án ở dưới: chuyển sang tab Xưởng, lúc đó mới tạo kịch bản + prompt theo kiểu này.</p>';
   return h;
 }
-function setDnBatchScript(id,k,v){ const b=S.batch.find(x=>x.id===id); if(!b||!b.dnScript) return;
-  if(!b.dnScript.scenes||!b.dnScript.scenes.length) b.dnScript.scenes=[{}];
-  b.dnScript.scenes[0][k]=v; save(); }
-function dnSegBtn(cur,val,label,fn){ return '<button class="'+(String(cur)===String(val)?'active':'')+'" onclick="App.'+fn+'(\''+val+'\')">'+label+'</button>'; }
-function dangachPanelHTML(st){
-  const c=dnControls(st);
-  return '<div class="card" style="border:2px solid #2b8a3e">'
-   + '<div class="sechead"><span class="secnum">★</span><span class="sectitle">Đa Ngách Hàng — điều khiển riêng</span><span class="secchip">1 đoạn · '+(c.durForced?c.dur+'s':'10s / đề xuất 15s')+'</span></div>'
-   + '<p class="muted">Mặc định 1 đoạn 10s, storyboard 6 ô, không tạo ảnh chuẩn. Upload ảnh SP + điểm bán rồi bấm Phân tích trên thẻ SP: kịch bản hiện ngay ở mục Kịch bản của thẻ đó. Tạo dự án: đạo diễn tự nhìn SP, chọn 1/10 kiểu kịch bản hợp nhất và đề xuất thoại / nhân vật / bối cảnh / thời lượng. Các mức Ép dưới đây thắng đề xuất của đạo diễn.</p>'
-   + '<label class="fl">Thời lượng</label><div class="segbtn">'
-   + dnSegBtn(c.durForced?c.dur:'auto','auto','Tự động · 10s (đề xuất 15s)','setDnDur')
-   + dnSegBtn(c.durForced?c.dur:'auto','10','Ép 10s','setDnDur')
-   + dnSegBtn(c.durForced?c.dur:'auto','15','Ép 15s','setDnDur') + '</div>'
-   + '<label class="fl">Kiểu kịch bản (Tự động = đạo diễn chọn 1/10)</label>'
-   + '<select onchange="App.setDnStyle(this.value)"><option value="auto" '+(c.style==='auto'?'selected':'')+'>Tự động — đạo diễn chọn kiểu hợp nhất</option>'
-   + DN_STYLES.map(s=>'<option value="'+s.id+'" '+(c.style===s.id?'selected':'')+'>'+s.id+'. '+esc(s.name)+' — '+esc(s.fit)+'</option>').join('') + '</select>'
-   + '<label class="fl">Thoại</label><div class="segbtn">'
-   + dnSegBtn(c.dialogue,'auto','Tự động','setDnDialogue') + dnSegBtn(c.dialogue,'yes','Ép có thoại','setDnDialogue') + dnSegBtn(c.dialogue,'no','Ép không thoại','setDnDialogue') + '</div>'
-   + '<label class="fl">Nhân vật</label><div class="segbtn">'
-   + dnSegBtn(c.character,'auto','Tự động','setDnChar') + dnSegBtn(c.character,'yes','Ép có nhân vật sẵn app','setDnChar') + dnSegBtn(c.character,'no','Ép không người · chỉ tay','setDnChar') + '</div>'
-   + '<label class="fl">Bối cảnh ghi đè (để trống = đạo diễn chọn theo kiểu)</label>'
-   + '<input type="text" value="'+esc(c.bg)+'" oninput="App.setDnBg(this.value)" placeholder="VD: siêu thị, bếp nhà, phòng khách Tết, góc chết dưới bồn rửa...">'
-   + '</div>';
+function setDnBatchStyle(id,v){ const b=S.batch.find(x=>x.id===id); if(!b||!v) return; const sty=dnStyleById(+v); if(!sty) return;
+  if(b.dnChoice && b.dnChoice.style===sty.id) return;
+  b.dnChoice={ style:sty.id, styleName:sty.name, reason:'TD chọn kiểu thủ công', dialogue:null, character:null, bg:'' };
+  b.dnChoiceError=''; save(); renderBatch(); toast('Đã đổi kiểu: '+sty.name+' — thoại/nhân vật/bối cảnh đạo diễn đề xuất lại khi tạo kịch bản ở Xưởng'); }
+async function dnChooseStyle(b){ /* V10.139: Phan tich chi chon kieu, khong viet kich ban */
+  const list=DN_STYLES.map(x=>x.id+'. '+x.name+' (hợp: '+x.fit+')').join('\n');
+  const txt='Bạn là đạo diễn video affiliate. Sản phẩm: '+b.name+(b.category?' — '+b.category:'')+'. Điểm bán (nguồn sự thật duy nhất, cấm bịa giá/thông số ngoài đây): '+(b.desc||'(chưa có)')+'. Nhìn ảnh sản phẩm đính kèm và chọn ĐÚNG 1 trong 10 kiểu kịch bản hợp nhất, đồng thời đề xuất có/không thoại, có/không nhân vật, bối cảnh cụ thể. KHÔNG viết kịch bản, KHÔNG viết thoại. 10 kiểu:\n'+list+'\nTrả về DUY NHẤT JSON: {"style":<số 1-10>,"styleName":"<tên kiểu>","reason":"<lý do 1 dòng ngắn>","dialogue":<true/false>,"character":<true/false>,"bg":"<bối cảnh cụ thể 1 cụm ngắn>"}';
+  const content=[{type:'text',text:txt}]; (b.images||[]).slice(0,3).forEach(u=>content.push({type:'image_url',image_url:{url:u}}));
+  const data=await aiChat([{role:'user',content}],{json:true});
+  const t=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+  const j=parseLooseJSON(t); if(!j||!dnStyleById(parseInt(j.style,10))) throw new Error('đạo diễn chưa trả kiểu hợp lệ');
+  const sty=dnStyleById(parseInt(j.style,10));
+  return { style:sty.id, styleName:sty.name, reason:String(j.reason||'').trim().slice(0,220),
+    dialogue:dnBool(j.dialogue)!==null?dnBool(j.dialogue):true,
+    character:dnBool(j.character)!==null?dnBool(j.character):true,
+    bg:String(j.bg||'').trim().slice(0,160) };
 }
-function dangachProjectHTML(p){
-  if(!p || p.template!=='dangach') return '';
-  const d=p.dangach||dnInitial(S.settings); const sty=d.style?dnStyleById(d.style):null;
-  const yn=v=>v===true?'Có':v===false?'Không':'Tự động (chưa chốt)';
-  return '<div class="card" style="border:2px solid #2b8a3e;margin-bottom:12px">'
-   + '<div class="sechead"><span class="secnum">★</span><span class="sectitle">Kịch bản — Đa Ngách Hàng</span><span class="secchip">1 đoạn · '+(d.duration||10)+'s</span></div>'
-   + (sty? '<p style="margin:4px 0"><b>Kiểu đạo diễn chọn: '+sty.id+'. '+esc(sty.name)+'</b>'+(d.reason?' — '+esc(d.reason):'')+'</p>'
-        : '<p class="muted" style="margin:4px 0">Chưa có kịch bản — bấm Tạo kịch bản (hoặc Phân tích ở thẻ SP trước khi tạo dự án), đạo diễn sẽ chọn 1/10 kiểu hợp nhất với SP và viết kịch bản hiện tại mục này.</p>')
-   + ((p.segments&&p.segments[0]&&(p.segments[0].sceneScript||p.segments[0].dialogue))? '<p class="muted" style="margin:4px 0"><b>Kịch bản cảnh:</b> '+esc(p.segments[0].sceneScript||'')+'</p>'+(p.segments[0].dialogue?'<p class="muted" style="margin:4px 0"><b>Thoại:</b> '+esc(p.segments[0].dialogue)+'</p>':'') : '')
-   + '<p class="muted" style="margin:4px 0">Thoại: <b>'+yn(d.dialogue)+'</b> · Nhân vật: <b>'+yn(d.character)+'</b> · Bối cảnh: <b>'+esc(d.bg||'đạo diễn chọn')+'</b></p>'
-   + '<label class="fl">Đổi kiểu thủ công (áp khi tạo lại kịch bản)</label>'
-   + '<select onchange="App.projDnStyle(this.value)"><option value="auto" '+(!sty?'selected':'')+'>Tự động — đạo diễn chọn lại</option>'
-   + DN_STYLES.map(s=>'<option value="'+s.id+'" '+(d.style===s.id?'selected':'')+'>'+s.id+'. '+esc(s.name)+'</option>').join('') + '</select>'
-   + '<label class="fl">Thời lượng đoạn</label><div class="segbtn">'
-   + '<button class="'+((d.duration||10)===10?'active':'')+'" onclick="App.projDnDur(10)">10s</button>'
-   + '<button class="'+((d.duration||10)===15?'active':'')+'" onclick="App.projDnDur(15)">15s</button></div>'
-   + '<label class="fl">Thoại / Nhân vật (áp khi tạo lại kịch bản)</label><div class="segbtn">'
-   + '<button class="'+(d.dialogue===true?'active':'')+'" onclick="App.projDnBool(\'dialogue\',true)">Ép có thoại</button>'
-   + '<button class="'+(d.dialogue===false?'active':'')+'" onclick="App.projDnBool(\'dialogue\',false)">Ép không thoại</button>'
-   + '<button class="'+(d.character===true?'active':'')+'" onclick="App.projDnBool(\'character\',true)">Ép có nhân vật</button>'
-   + '<button class="'+(d.character===false?'active':'')+'" onclick="App.projDnBool(\'character\',false)">Ép chỉ tay</button></div>'
-   + '<label class="fl">Bối cảnh ghi đè</label>'
-   + '<input type="text" value="'+esc(d.bg||'')+'" oninput="App.projDnBg(this.value)" placeholder="Để trống = đạo diễn chọn theo kiểu">'
-   + '<p class="muted">Đổi kiểu/thoại/nhân vật/bối cảnh xong bấm tạo lại kịch bản để áp dụng; đổi thời lượng áp ngay cho lần gen video tới (thoại cũ viết cho thời lượng cũ thì nên tạo lại kịch bản).</p>'
-   + '</div>';
-}
-function setDnDur(v){ if(v==='auto'){ S.settings.dnDur=10; S.settings.dnDurForced=false; } else { S.settings.dnDur=+v===15?15:10; S.settings.dnDurForced=true; } save(); renderControl(); }
-function setDnStyle(v){ S.settings.dnStyle=v==='auto'?'auto':+v; save(); renderControl(); }
-function setDnDialogue(v){ S.settings.dnDialogue=v; save(); renderControl(); }
-function setDnChar(v){ S.settings.dnChar=v; save(); renderControl(); }
-function setDnBg(v){ S.settings.dnBg=String(v||''); save(); }
 function dnSyncCtx(p){ if(!p.dangach) p.dangach=dnInitial(S.settings); const d=p.dangach;
   p.scriptCtx=Object.assign({}, p.scriptCtx||{}, { template:'dangach',
-    dnStyle:d.style||'auto', dnDialogue:d.dialogue===true?'yes':d.dialogue===false?'no':'auto',
-    dnChar:d.character===true?'yes':d.character===false?'no':'auto',
-    dnDur:d.duration||10, dnDurForced:!!d.durForced, dnBg:d.bg||'' }); }
+    dnStyle:d.style||'auto', dnDialogue:'auto', dnChar:'auto', dnDur:10, dnDurForced:true, dnBg:'',
+    dnPreset:d.style?{style:d.style,reason:d.reason||'',dialogue:d.dialogue,character:d.character,bg:d.bg||''}:null }); }
 function projDnStyle(v){ const p=activeProject(); if(!p) return; if(!p.dangach) p.dangach=dnInitial(S.settings);
   if(v==='auto'){ p.dangach.style=null; p.dangach.styleName=''; p.dangach.reason=''; }
-  else { const s=dnStyleById(+v); if(s){ p.dangach.style=s.id; p.dangach.styleName=s.name; p.dangach.reason='TD đổi kiểu thủ công'; } }
+  else { const s=dnStyleById(+v); if(s){ p.dangach.style=s.id; p.dangach.styleName=s.name; p.dangach.reason='TD đổi kiểu thủ công'; p.dangach.dialogue=null; p.dangach.character=null; p.dangach.bg=''; } }
   dnSyncCtx(p); save(); renderWorkspace(); toast('Đã đổi kiểu Đa Ngách Hàng — tạo lại kịch bản để áp dụng'); }
-function projDnDur(v){ const p=activeProject(); if(!p) return; if(!p.dangach) p.dangach=dnInitial(S.settings);
-  p.dangach.duration=+v===15?15:10; p.dangach.durForced=true; p.sceneDur=p.dangach.duration;
-  (p.segments||[]).forEach(s=>{ s.dur=p.dangach.duration; });
-  dnSyncCtx(p); save(); renderWorkspace(); toast('Đã đổi đoạn Đa Ngách Hàng thành '+p.dangach.duration+'s'); }
-function projDnBool(k,v){ const p=activeProject(); if(!p) return; if(!p.dangach) p.dangach=dnInitial(S.settings);
-  p.dangach[k]=!!v; if(k==='dialogue'&&!v){ (p.segments||[]).forEach(s=>{ s.dialogue=''; if(s.scene2) s.scene2.dialogue=''; }); }
-  dnSyncCtx(p); save(); renderWorkspace(); toast('Đã cập nhật Đa Ngách Hàng — tạo lại kịch bản để áp dụng'); }
-function projDnBg(v){ const p=activeProject(); if(!p) return; if(!p.dangach) p.dangach=dnInitial(S.settings);
-  p.dangach.bg=String(v||''); dnSyncCtx(p); save(); }
-Object.assign(window.App,{ setDnDur, setDnStyle, setDnDialogue, setDnChar, setDnBg, projDnStyle, projDnDur, projDnBool, projDnBg, setDnBatchScript });
+Object.assign(window.App,{ projDnStyle, setDnBatchStyle }); /* V10.139 */
 
-function sieuNganSt(st){ if(isDaNgach(st)) return Object.assign({}, st, { scenes:1, sceneDur:(st.dnChosen&&st.dnChosen.duration)?st.dnChosen.duration:dnControls(st).dur, ratio:'9:16', boardMode:'board', dialogue:st.dnChosen?!!st.dnChosen.dialogue:(dnControls(st).dialogue==='no'?false:true) }); /* V10.137: storyboard mac dinh */ if(isSieuNgan10(st)) return Object.assign({}, st, { scenes:1, sceneDur:10, ratio:'9:16' }); return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.136: Da Ngach 1 doan 10/15s doc */ /* V10.128: Sieu ngan 10s ep 1x10 doc; Sieu ngan ep 2x8 */
+function sieuNganSt(st){ if(isDaNgach(st)) return Object.assign({}, st, { scenes:1, sceneDur:10, ratio:'9:16', boardMode:'board', dialogue:st.dnChosen?!!st.dnChosen.dialogue:true }); /* V10.137: storyboard mac dinh */ if(isSieuNgan10(st)) return Object.assign({}, st, { scenes:1, sceneDur:10, ratio:'9:16' }); return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.136: Da Ngach 1 doan 10/15s doc */ /* V10.128: Sieu ngan 10s ep 1x10 doc; Sieu ngan ep 2x8 */
 function wordCountOf(t){ return String(t||'').trim().split(/\s+/).filter(Boolean).length; }
 function splitSentences(t){ return String(t||'').split(/(?<=[.!?…])\s+/).map(x=>x.trim()).filter(Boolean); }
 function dialogueShapeBad(t){ const ss=splitSentences(t); if(!ss.length) return false; if(ss.length<2||ss.length>4) return true; return ss.some(x=>wordCountOf(x)>12); }
@@ -3683,15 +3636,12 @@ async function analyzeBatch(id){ const b=S.batch.find(x=>x.id===id); if(!b) retu
     if(r.name) b.name=r.name;
     if(r.category) b.category=r.category;
     if(r.points) b.desc=r.points;
-    if(dnBatchProd(b)){ /* V10.137: Phan tich Da Ngach = dao dien chon kieu + viet kich ban hien tai the SP */
-      try{ toast('Đạo diễn đang chọn kiểu + viết kịch bản Đa Ngách Hàng...');
-        const stDN=Object.assign({}, S.settings, { template:'dangach', boardMode:'board', scenes:1, sceneDur:dnControls(S.settings).dur, ratio:'9:16', price:b.price||'', activeChar:b.charId||S.settings.activeChar });
-        const res=await genScriptV2({ name:b.name, desc:b.desc, category:b.category||'', images:b.images||[], price:b.price||'' }, stDN);
-        if(res && res.dangach){ b.dnScript={ dangach:res.dangach, scenes:res.scenes, profile:res.profile }; b.dnScriptError=''; }
-        else b.dnScriptError='đạo diễn chưa trả kịch bản';
-      }catch(e){ b.dnScriptError=String((e&&e.message)||e).slice(0,140); }
+    if(dnBatchProd(b)){ /* V10.139: Phan tich chi chon kieu + de xuat thoai/nhan vat/boi canh */
+      try{ toast('Đạo diễn đang chọn kiểu kịch bản Đa Ngách Hàng...');
+        b.dnChoice=await dnChooseStyle(b); b.dnChoiceError='';
+      }catch(e){ b.dnChoiceError=String((e&&e.message)||e).slice(0,140); }
     }
-    save(); renderBatch(); toast(dnBatchProd(b)&&b.dnScript? 'Đã có kịch bản Đa Ngách Hàng ở mục Kịch bản trên thẻ SP — xem/sửa rồi tạo dự án' : r.mixed? '⚠️ Ảnh gồm nhiều sản phẩm khác nhau — đã lấy theo ảnh đầu tiên, kiểm tra lại nhé' : 'Đã điền từ phân tích — kiểm tra lại tên & điểm bán hàng');
+    save(); renderBatch(); toast(dnBatchProd(b)&&b.dnChoice? 'Đã chọn kiểu Đa Ngách Hàng trên thẻ SP — bấm Tạo dự án, kịch bản tạo ở tab Xưởng' : r.mixed? '⚠️ Ảnh gồm nhiều sản phẩm khác nhau — đã lấy theo ảnh đầu tiên, kiểm tra lại nhé' : 'Đã điền từ phân tích — kiểm tra lại tên & điểm bán hàng');
   }catch(e){ toast('Phân tích lỗi: '+e.message); } finally{ uiTaskDone('analyze'); } }
 async function analyzeProject(){ const p=activeProject(); if(!p) return;
   uiTaskStart('analyze','Phân tích sản phẩm','Đang đọc ảnh sản phẩm bằng AI...');
@@ -3866,7 +3816,6 @@ function renderOptions(){
     ${!st.bgImage?'<p class="muted" style="margin-top:5px">Ảnh bối cảnh không bắt buộc</p>':''}`:''}
   </div>
 
-  ${isDnMode()?dangachPanelHTML(st):'' /* V10.138 */}
   <div id="batchSlot"></div>
 
   ${st.format==='review'?'':`
@@ -3900,8 +3849,8 @@ function renderOptions(){
 
   <div class="card">
     <div class="sechead"><span class="secnum">${st.format==='review'?4:5}</span><span class="sectitle">Hình ảnh & số lượng</span>
-      <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='mix'? ('2 đoạn × 8s · Hook + 5 look · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='hook'? ('2 đoạn × 8s · Hook + 1 bộ · '+st.ratio) : (st.format==='review'&&st.template==='dangach')? ('Đa Ngách Hàng: 1 đoạn × '+(dnControls(st).durForced?dnControls(st).dur+'s':'10s/15s')+' · 9:16') : (st.format==='review'&&st.template==='sieungan10')? ('Siêu ngắn 10s: 1 clip × 10s · 9:16') : (st.format==='review'&&st.template==='director')? ('Siêu ngắn: 2 đoạn × 8s · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
-    ${isDnMode()?`<p class="muted">Đa Ngách Hàng: cố định 1 đoạn, mặc định 10s (đổi 15s ở tab điều khiển riêng), storyboard 6 ô, không tạo ảnh chuẩn — số cảnh/thời lượng/chế độ keyframe đã ẩn.</p>`:''}
+      <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='mix'? ('2 đoạn × 8s · Hook + 5 look · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='hook'? ('2 đoạn × 8s · Hook + 1 bộ · '+st.ratio) : (st.format==='review'&&st.template==='dangach')? ('Đa Ngách Hàng: 1 đoạn × 10s · 9:16') : (st.format==='review'&&st.template==='sieungan10')? ('Siêu ngắn 10s: 1 clip × 10s · 9:16') : (st.format==='review'&&st.template==='director')? ('Siêu ngắn: 2 đoạn × 8s · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
+    ${isDnMode()?`<p class="muted">Đa Ngách Hàng: cố định 1 đoạn 10s, storyboard 6 ô, không tạo ảnh chuẩn.</p>`:''}
     ${(st.format!=='fashion'&&!isDnMode())?`
     <label class="fl">Số cảnh / video</label>
     <div class="segbtn">${[2,3,4,5].map(n=>`<button class="${st.scenes===n?'active':''}" onclick="App.setOptNum('scenes',${n})">${n} cảnh</button>`).join('')}</div>`:''}
@@ -4023,7 +3972,7 @@ function setBatch(id,k,v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b[
 function addBatch(){ S.batch.push(newBatchProduct()); save(); renderBatch(); }
 /* V10.64: gán mẫu + nhân vật ngay trên thẻ sản phẩm (tab Điều khiển) */
 function batchSetTpl(id, tpl){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.tpls=b.tpls||[]; const i=b.tpls.indexOf(tpl);
-  if(tpl==='dangach' && i<0){ S.settings.mainKind='dangach'; S.settings.template='dangach'; b.tpls=['dangach']; S.settings.dnDur=10; S.settings.dnDurForced=false; S.settings.boardMode='board'; toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để có kịch bản'); } /* V10.137: dang rieng, an mau khac + dip */
+  if(tpl==='dangach' && i<0){ S.settings.mainKind='dangach'; S.settings.template='dangach'; b.tpls=['dangach']; S.settings.dnDur=10; S.settings.dnDurForced=false; S.settings.boardMode='board'; toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để chọn kiểu kịch bản'); } /* V10.137: dang rieng, an mau khac + dip */
   else if(i>=0) b.tpls.splice(i,1);
   else { if(b.tpls.length>=3){ toast('Mỗi sản phẩm tối đa 3 mẫu — bỏ bớt 1 mẫu trước'); return; } b.tpls.push(tpl); }
   save(); renderOptions(); renderBatch(); } /* V10.136: hien/an tab Da Ngach */
@@ -4076,7 +4025,7 @@ async function genScriptAI(prod, st){ st=sieuNganSt(st); /* V10.127 */
     'Cấu trúc bắt buộc: 3 GIÂY ĐẦU của cảnh 1 là HOOK giật gân do bạn tự sáng tác từ sản phẩm theo một công thức tâm lý (câu hỏi khơi tò mò / tuyên bố gây sốc rồi chứng minh ngay / tình huống hài hước, trớ trêu / đánh trúng nỗi đau người xem / giấu kết quả gây tò mò) — cụ thể, có chi tiết lạ, cấm hook chung chung; nói ngay từ giây 0, không chào hỏi; sau đó tập trung vào sản phẩm; các cảnh giữa XEN KẼ người nói và CẬN CẢNH demo tay/sản phẩm (ít nhất một cảnh cận cảnh demo thật); cảnh cuối là kết quả + CTA ở 3 GIÂY CUỐI bằng lời nói, nhân vật chỉ tay xuống góc dưới khung hình. Trong camera/timeline/visual TUYỆT ĐỐI không nhắc giỏ hàng, nút bấm hay giao diện ứng dụng — chỉ mô tả cử chỉ; chữ giỏ hàng chỉ được xuất hiện trong dialogue. Toàn bộ nội dung xoay quanh sản phẩm: công năng, lợi ích, tiện lợi, hiệu quả, chất liệu.',
     'Mỗi cảnh phải có camera (chuỗi cỡ cảnh luân chuyển trong cảnh, VD: "Trung cảnh → Cận cảnh → Toàn cảnh") và timeline (diễn biến theo mốc giây trong đúng '+(st.sceneDur||10)+' giây, mỗi mốc ghi rõ CỠ CẢNH + hành động + nội dung thoại lúc đó). Quy tắc khớp hình–tiếng: thoại nói tới đâu, camera cho thấy đúng thứ đó — nói về chất liệu thì cận vào chất liệu, nói về hiệu quả thì cận kết quả, nói về tiện lợi thì toàn/trung cảnh thao tác. Cắt máy liên tục giữa các cỡ cảnh để giữ nhịp, không để một cỡ cảnh đứng yên quá 4 giây.',
     'Mọi cảnh quay ở CÙNG MỘT bối cảnh duy nhất và nhân vật mặc CÙNG một bộ trang phục; trường visual không đổi địa điểm, không mô tả chữ hay logo in trên sản phẩm/điện thoại.',
-    st.dialogue===false ? 'KHÔNG có lời thoại: trường dialogue của mọi cảnh để trống "".' : ('Lời thoại '+(LANGS[diaLang(st)]||'tiếng Việt')+(isDaNgach(st)? ': Đa Ngách Hàng — có thoại thì 10s viết 50–56 từ, 15s viết 75–84 từ, nhịp 5,0–5,6 từ/giây, không kể hành động đang thấy;' : isSieuNgan10(st)? ': cả clip 1 cảnh duy nhất viết 50–56 từ, 5–6 câu, mỗi câu chỉ chứa đúng 1 ý, nói nhanh 5,0–5,6 từ/giây hết đúng 10 giây, tuyệt đối không thông số không giá;' : isSieuNgan(st)? ': mỗi đoạn viết 35–40 từ cho đúng 8 giây, số câu tự do theo nội dung, mỗi câu chỉ chứa đúng 1 ý, nói nhanh dồn dập hết thoại trong 8 giây;' : isMCReview(st)? ': mỗi cảnh viết 39–41 từ cho '+(st.sceneDur||10)+' giây, số câu tự do theo nội dung, mỗi câu chỉ chứa đúng 1 ý;' : ': mỗi cảnh viết '+bandAI.wMin+'–'+bandAI.wMax+' từ cho '+(st.sceneDur||10)+' giây theo LUẬT CÂU NÓI: '+((st.sceneDur||10)>=10? 'đúng 5 câu' : (st.sceneDur||10)>=8? 'đúng 4 câu' : 'đúng 3 câu')+', mỗi câu 9–10 từ và chỉ chứa đúng 1 ý;')+' mọi câu hoàn chỉnh đủ chủ ngữ vị ngữ, kết thúc bằng dấu chấm; TUYỆT ĐỐI không dấu ba chấm, không viết tắt lửng; số, số đo, thông số, thời gian viết thành '+(dolaVideo()?'CHỮ tiếng Anh':'CHỮ tiếng Việt')+' tự nhiên; câu cuối mỗi cảnh là một câu kết NGẮN trọn nghĩa; câu đầu tiên của cảnh 1 là HOOK nói ngay từ giây 0, câu kết của cảnh cuối là CTA; nhịp nói NHANH, dồn dập, đầy năng lượng như reviewer TikTok nói thật, liền mạch ít nghỉ giữa câu nhưng rõ từng chữ review — đủ để nói HẾT trọn vẹn mọi câu trong toàn bộ thời lượng cảnh (thoại tự chỉnh tốc độ cho vừa, không chừa trống giây cuối); TUYỆT ĐỐI không viết dài hơn (model sẽ nuốt chữ, lặp từ và cắt cụt cuối câu), văn phong review chuyên nghiệp: gãy gọn, giàu thông tin về sản phẩm, đúng trọng tâm điểm bán, không lan man, không mở đầu chậm, '+(st.noPrice?'TUYỆT ĐỐI không nhắc giá tiền':'có thể nhắc ưu đãi')+'.'),
+    st.dialogue===false ? 'KHÔNG có lời thoại: trường dialogue của mọi cảnh để trống "".' : ('Lời thoại '+(LANGS[diaLang(st)]||'tiếng Việt')+(isDaNgach(st)? ': Đa Ngách Hàng — có thoại thì viết 50–56 từ cho 10s, nhịp 5,0–5,6 từ/giây, không kể hành động đang thấy;' : isSieuNgan10(st)? ': cả clip 1 cảnh duy nhất viết 50–56 từ, 5–6 câu, mỗi câu chỉ chứa đúng 1 ý, nói nhanh 5,0–5,6 từ/giây hết đúng 10 giây, tuyệt đối không thông số không giá;' : isSieuNgan(st)? ': mỗi đoạn viết 35–40 từ cho đúng 8 giây, số câu tự do theo nội dung, mỗi câu chỉ chứa đúng 1 ý, nói nhanh dồn dập hết thoại trong 8 giây;' : isMCReview(st)? ': mỗi cảnh viết 39–41 từ cho '+(st.sceneDur||10)+' giây, số câu tự do theo nội dung, mỗi câu chỉ chứa đúng 1 ý;' : ': mỗi cảnh viết '+bandAI.wMin+'–'+bandAI.wMax+' từ cho '+(st.sceneDur||10)+' giây theo LUẬT CÂU NÓI: '+((st.sceneDur||10)>=10? 'đúng 5 câu' : (st.sceneDur||10)>=8? 'đúng 4 câu' : 'đúng 3 câu')+', mỗi câu 9–10 từ và chỉ chứa đúng 1 ý;')+' mọi câu hoàn chỉnh đủ chủ ngữ vị ngữ, kết thúc bằng dấu chấm; TUYỆT ĐỐI không dấu ba chấm, không viết tắt lửng; số, số đo, thông số, thời gian viết thành '+(dolaVideo()?'CHỮ tiếng Anh':'CHỮ tiếng Việt')+' tự nhiên; câu cuối mỗi cảnh là một câu kết NGẮN trọn nghĩa; câu đầu tiên của cảnh 1 là HOOK nói ngay từ giây 0, câu kết của cảnh cuối là CTA; nhịp nói NHANH, dồn dập, đầy năng lượng như reviewer TikTok nói thật, liền mạch ít nghỉ giữa câu nhưng rõ từng chữ review — đủ để nói HẾT trọn vẹn mọi câu trong toàn bộ thời lượng cảnh (thoại tự chỉnh tốc độ cho vừa, không chừa trống giây cuối); TUYỆT ĐỐI không viết dài hơn (model sẽ nuốt chữ, lặp từ và cắt cụt cuối câu), văn phong review chuyên nghiệp: gãy gọn, giàu thông tin về sản phẩm, đúng trọng tâm điểm bán, không lan man, không mở đầu chậm, '+(st.noPrice?'TUYỆT ĐỐI không nhắc giá tiền':'có thể nhắc ưu đãi')+'.'),
     'Trả về JSON: [{"visual":"mô tả hình ảnh/hành động của cảnh","dialogue":"lời thoại","camera":"góc máy","timeline":"0–2s: ...; 2–6s: ...; 6–10s: ..."}] đủ '+st.scenes+' cảnh.'
   ].filter(Boolean).join('\n');
   const ask=async(extra)=>{ const data=await aiChat([{role:'system',content:sys},{role:'user',content:usr+extra}], { json:true });
@@ -4293,7 +4242,7 @@ async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.127: Si
   const usr=[ 'Đọc dữ liệu sau và tạo trọn gói kịch bản video '+(isPOV?'POV bán hàng (góc quay ngôi thứ nhất — camera là mắt người dùng, chỉ thấy đôi tay thao tác với sản phẩm, TUYỆT ĐỐI không lộ mặt)':(isRev?'review sản phẩm':'ngắn'))+' trong MỘT lần trả lời.',
     (isRev?'Sản phẩm: ':'Chủ đề video: ')+prod.name+(prod.category? ' — Loại: '+prod.category : ''),
     diemBan,
-    (isDN? 'Mẫu: Đa Ngách Hàng. ĐÚNG 1 cảnh/1 đoạn duy nhất, thời lượng '+(dnControls(st).durForced? dnControls(st).dur+' giây (TD đã chốt)' : 'mặc định 10 giây, đạo diễn đề xuất 15 giây chỉ khi SP nhiều chức năng')+', khung 9:16. Giọng thoại: ' : 'Mẫu: '+(TEMPLATES[st.template]||'Review sản phẩm')+'. Số cảnh: '+st.scenes+', mỗi cảnh đúng '+dur+' giây, khung '+(st.ratio||'9:16')+'. Giọng thoại: ') +vc.gender+', '+vc.region+', cảm xúc '+(vc.emotion||'tự nhiên, giàu năng lượng')+'.',
+    (isDN? 'Mẫu: Đa Ngách Hàng. ĐÚNG 1 cảnh/1 đoạn duy nhất, thời lượng ép cứng 10 giây, khung 9:16. Giọng thoại: ' : 'Mẫu: '+(TEMPLATES[st.template]||'Review sản phẩm')+'. Số cảnh: '+st.scenes+', mỗi cảnh đúng '+dur+' giây, khung '+(st.ratio||'9:16')+'. Giọng thoại: ') +vc.gender+', '+vc.region+', cảm xúc '+(vc.emotion||'tự nhiên, giàu năng lượng')+'.',
     st.siblingTpls&&st.siblingTpls.length>1? ('LƯU Ý: sản phẩm này đang được làm '+st.siblingTpls.length+' kịch bản song song theo các mẫu: '+st.siblingTpls.join(', ')+'. Kịch bản NÀY theo mẫu "'+(st.siblingSelf||TEMPLATES[st.template]||'Review sản phẩm')+'" — hook mở đầu, góc tiếp cận và cách triển khai phải KHÁC HẲN các mẫu còn lại, tuyệt đối không lặp câu hook hay góc nhìn của chúng.') : '',
     fmtPromptText(st)? ('Ý đồ dạng video: '+fmtPromptText(st)) : '',
     tplToneEntry(st),
@@ -4301,7 +4250,7 @@ async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.127: Si
     'LUẬT:',
     st.dialogue===false ? '1. Video KHÔNG lời thoại: dialogue của mọi cảnh để "".' :
       (isPOV? '1. Thoại POV theo LUẬT RIÊNG DẠNG POV ngay dưới đây (đoạn 1: 1–3 câu ngắn nêu nỗi vướng; đoạn 2: 2–4 câu ngắn vừa thao tác vừa nói theo nhịp; đoạn 3: thoại cảm nhận + đúng 1 câu chốt mách nhau; KHÔNG đoạn nào được câm) — TUYỆT ĐỐI KHÔNG áp luật đếm câu/từ của review.'+(dolaVideo()?' Độc thoại viết BẰNG TIẾNG ANH 100% (không một từ tiếng Việt nào).':'')
-            : (isDN? '1. Thoại Đa Ngách Hàng theo LUẬT RIÊNG MẪU ĐA NGÁCH HÀNG ở dưới: đạo diễn quyết định kiểu + có/không thoại TRƯỚC; có thoại thì 10s khóa 50–56 từ, 15s khóa 75–84 từ, nhịp 5,0–5,6 từ/giây, mỗi câu 1 ý, không kể hành động đang thấy; không thoại thì dialogue="" chỉ tiếng động tác thật.' : (isSieuNgan10(st)? ('1. Thoại cả clip 1 cảnh duy nhất 50–56 từ, 5–6 câu'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100%':'')+': mỗi câu đúng 1 ý, trọn câu kết bằng dấu chấm, nhịp nói nhanh 5,0–5,6 từ/giây để nói HẾT thoại trong đúng 10 giây; tuyệt đối không thông số, không giá;') : isSieuNgan(st)? ('1. Thoại mỗi đoạn 35–40 từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi đoạn đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': số câu tự do theo nội dung, mỗi câu đúng 1 ý, trọn câu kết bằng dấu chấm, nhịp nói nhanh dồn dập để nói HẾT thoại trong đúng 8 giây của đoạn;') : isMCReview(st)? ('1. Thoại mỗi cảnh 39–41 từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi cảnh đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': số câu tự do theo nội dung, mỗi câu đúng 1 ý, trọn câu kết bằng dấu chấm;') : ('1. Thoại mỗi cảnh '+wMin+'–'+wMax+' từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi cảnh đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': '+sentRule+', mỗi câu 9–10 từ và đúng 1 ý, trọn câu kết bằng dấu chấm;')))+' số và thông số viết thành '+(dolaVideo()?'CHỮ tiếng Anh':'CHỮ tiếng Việt')+'; không dùng "...", không viết tắt lửng; gọi sản phẩm bằng tên loại chung, TUYỆT ĐỐI không đọc tên hãng hay mã model'+(st.noPrice?'; không nhắc giá tiền':'')+'.'),
+            : (isDN? '1. Thoại Đa Ngách Hàng theo LUẬT RIÊNG MẪU ĐA NGÁCH HÀNG ở dưới: đạo diễn quyết định kiểu + có/không thoại TRƯỚC; có thoại thì khóa 50–56 từ cho 10s, nhịp 5,0–5,6 từ/giây, mỗi câu 1 ý, không kể hành động đang thấy; không thoại thì dialogue="" chỉ tiếng động tác thật.' : (isSieuNgan10(st)? ('1. Thoại cả clip 1 cảnh duy nhất 50–56 từ, 5–6 câu'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100%':'')+': mỗi câu đúng 1 ý, trọn câu kết bằng dấu chấm, nhịp nói nhanh 5,0–5,6 từ/giây để nói HẾT thoại trong đúng 10 giây; tuyệt đối không thông số, không giá;') : isSieuNgan(st)? ('1. Thoại mỗi đoạn 35–40 từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi đoạn đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': số câu tự do theo nội dung, mỗi câu đúng 1 ý, trọn câu kết bằng dấu chấm, nhịp nói nhanh dồn dập để nói HẾT thoại trong đúng 8 giây của đoạn;') : isMCReview(st)? ('1. Thoại mỗi cảnh 39–41 từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi cảnh đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': số câu tự do theo nội dung, mỗi câu đúng 1 ý, trọn câu kết bằng dấu chấm;') : ('1. Thoại mỗi cảnh '+wMin+'–'+wMax+' từ'+(dolaVideo()?' — VIẾT BẰNG TIẾNG ANH 100% (toàn bộ lời thoại của mọi cảnh đều là tiếng Anh, không một từ tiếng Việt nào)':'')+': '+sentRule+', mỗi câu 9–10 từ và đúng 1 ý, trọn câu kết bằng dấu chấm;')))+' số và thông số viết thành '+(dolaVideo()?'CHỮ tiếng Anh':'CHỮ tiếng Việt')+'; không dùng "...", không viết tắt lửng; gọi sản phẩm bằng tên loại chung, TUYỆT ĐỐI không đọc tên hãng hay mã model'+(st.noPrice?'; không nhắc giá tiền':'')+'.'),
     reviewStyleEntry(st),
     saleStyleEntry(st),
     directorStyleEntry(st),
@@ -4876,14 +4825,11 @@ function createAutoProject(prod, st, version){ st=sieuNganSt(st); /* V10.127: Si
     segments:[], createdAt:Date.now(), auto:true };
   const nSegF=(st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='trans')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='hook')? 2 : (st.format==='fashion' && ((st.fmtStore&&st.fmtStore.fashion)||{}).fashMode==='mix')? 2 : st.scenes;
   for(let i=0;i<nSegF;i++) p.segments.push(newSegment(i));
-  if(isDaNgach(st)){ p.dangach=dnInitial(st); p.boardMode='board'; p.sceneDur=p.dangach.duration||10;
-    if(prod.dnScript && prod.dnScript.dangach){ /* V10.137: kich ban tu Phan tich di theo du an */
-      p.dangach=prod.dnScript.dangach; p.sceneDur=p.dangach.duration||10; p.scriptMode='v3'; p.schema='v3';
-      p.script2={ profile:prod.dnScript.profile||{}, voice:voiceProfile(st) }; p.anchorPrompt='';
-      const sc=(prod.dnScript.scenes||[])[0]||{}; const sg=p.segments[0];
-      if(sg){ sg.dialogue=sc.dialogue||''; sg.sceneScript=sc.scene_script||''; sg.promptSb=sc.sb_prompt||''; sg.promptVid=sc.vid_prompt||''; sg.promptKf=''; sg.visual=sc.purpose||''; sg.dur=p.sceneDur;
-        sg.scene2={ purpose:sc.purpose||'', dialogue:sc.dialogue||'', end_state_text:sc.end_state||'', start_state:{character:'',product:'',camera:'',environment:''}, end_state:{character:sc.end_state||'',product:'',camera:'',environment:''}, transition:{from:'',action:sc.purpose||'',to:''}, camera_timeline:[{span:'0–'+p.sceneDur+'s',shot:'Multi-shot',action:sc.purpose||''}], image_prompt:'' }; }
-    } } /* V10.136 + V10.137 */
+  if(isDaNgach(st)){ p.boardMode='board'; p.sceneDur=10; p.anchorPrompt='';
+    const ch=prod.dnChoice; /* V10.139: chi mang kieu/de xuat sang du an, kich ban tao o Xuong */
+    p.dangach= ch&&ch.style? { style:ch.style, styleName:ch.styleName||'', reason:ch.reason||'', dialogue:(ch.dialogue===true||ch.dialogue===false)?ch.dialogue:null, character:(ch.character===true||ch.character===false)?ch.character:null, duration:10, durForced:true, bg:ch.bg||'' } : dnInitial(st);
+    if(p.segments[0]) p.segments[0].dur=10;
+  }
   S.projects.unshift(p); return p;
 }
 async function batchStartKF(proj,seg){
@@ -5094,7 +5040,7 @@ async function runDirChains(unitFns){
    "✍ Tạo kịch bản" trên thẻ ở tab Xưởng chạy chuỗi đạo diễn y hệt trước đây. */
 function stampScriptCtx(proj, stP, tpl, price){
   proj.template=tpl; proj.price=price||'';
-  proj.scriptCtx={ template:tpl, tplName:stP.tplName||'', versions:stP.versions, siblingTpls:stP.siblingTpls||null, siblingSelf:stP.siblingSelf||'', activeChar:stP.activeChar, occasion:stP.occasion||'thuong', price:price||'', dnStyle:stP.dnStyle||'auto', dnDialogue:stP.dnDialogue||'auto', dnChar:stP.dnChar||'auto', dnDur:stP.dnDur||10, dnDurForced:!!stP.dnDurForced, dnBg:stP.dnBg||'' }; /* V10.136 */
+  proj.scriptCtx={ template:tpl, tplName:stP.tplName||'', versions:stP.versions, siblingTpls:stP.siblingTpls||null, siblingSelf:stP.siblingSelf||'', activeChar:stP.activeChar, occasion:stP.occasion||'thuong', price:price||'', dnStyle:(proj.dangach&&proj.dangach.style)?proj.dangach.style:'auto', dnDialogue:'auto', dnChar:'auto', dnDur:10, dnDurForced:true, dnBg:'', dnPreset:(proj.dangach&&proj.dangach.style)?{style:proj.dangach.style,reason:proj.dangach.reason||'',dialogue:proj.dangach.dialogue,character:proj.dangach.character,bg:proj.dangach.bg||''}:null }; /* V10.139 */
   if(tpl==='dangach' && !proj.dangach) proj.dangach=dnInitial(stP);
 }
 async function createProjectsOnly(){
@@ -5135,7 +5081,7 @@ function syncScriptRunning(){
 }
 function scriptStFor(p){
   const ctx=p.scriptCtx||{};
-  return Object.assign({}, S.settings, ctx, { template:(p.template||ctx.template||S.settings.template), scenes:(p.segments&&p.segments.length)||S.settings.scenes, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, occasion:p.occasion||ctx.occasion||S.settings.occasion||'thuong', price:((p.price!==undefined&&p.price!==null&&p.price!=='')? p.price : (ctx.price||'')), noPrice: !!p.noPrice, dnChosen:(p.template==='dangach'&&p.dangach&&p.dangach.style)?p.dangach:null }); /* V10.136 */
+  return Object.assign({}, S.settings, ctx, { template:(p.template||ctx.template||S.settings.template), scenes:(p.segments&&p.segments.length)||S.settings.scenes, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, occasion:p.occasion||ctx.occasion||S.settings.occasion||'thuong', price:((p.price!==undefined&&p.price!==null&&p.price!=='')? p.price : (ctx.price||'')), noPrice: !!p.noPrice, dnChosen:(p.template==='dangach'&&p.dangach&&p.dangach.style)?p.dangach:null, dnPreset:ctx.dnPreset||null, dnStyle:(p.dangach&&p.dangach.style)?p.dangach.style:(ctx.dnStyle||'auto') }); /* V10.139 */
 }
 function scriptProdFor(p){ return { name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'', price:p.price||'' }; }
 async function makeScript(id){
