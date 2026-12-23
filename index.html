@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.139</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.140</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1282,9 +1282,26 @@ function newProject(){
     idea:'', stylePara:'', caption:'', voiceDir:voiceDirText(S.settings), styleText:(STYLES[S.settings.style]||''), fmtText:fmtPromptText(S.settings), charMode:S.settings.charMode, bgText: S.settings.bgImage? '' : bgAutoText('', '', S.settings), retryLimit:S.settings.retry, exprText:emotionText(S.settings), assembly:Object.assign({}, ASM_DEFAULTS) };
   S.projects.unshift(p); S.activeId=p.id; save(); renderProjects(); renderWorkspace(); toast('Đã tạo dự án mới');
 }
+function normalizeProject(p){ /* V10.140: du an cu thieu truong moi khong duoc lam trang tab Xuong */
+  if(!p||typeof p!=='object') return p;
+  p.id=p.id||('p'+Math.random().toString(36).slice(2,9));
+  ['name','product','points','brand','category','ratio'].forEach(k=>{ if(typeof p[k]!=='string') p[k]=p[k]==null?'':String(p[k]); });
+  if(!p.ratio) p.ratio='9:16';
+  ['refsChar','refsProd'].forEach(k=>{ p[k]=Array.isArray(p[k])?p[k].filter(x=>typeof x==='string'):[]; });
+  if(!Array.isArray(p.segments)) p.segments=[];
+  p.segments=p.segments.filter(x=>x&&typeof x==='object');
+  p.segments.forEach((sg,i)=>{ sg.id=sg.id||('s'+i+'_'+p.id);
+    ['kf','vid','sb'].forEach(k=>{ if(!sg[k]||typeof sg[k]!=='object') sg[k]={status:'idle',url:''}; sg[k].status=sg[k].status||'idle'; sg[k].url=sg[k].url||''; });
+    ['dialogue','sceneScript','promptKf','promptSb','promptVid'].forEach(k=>{ if(typeof sg[k]!=='string') sg[k]=sg[k]==null?'':String(sg[k]); });
+  });
+  if(p.asmResult&&typeof p.asmResult!=='object') p.asmResult=null;
+  if(p.dangach&&typeof p.dangach!=='object') p.dangach=null;
+  return p;
+}
 function projStatus(p){
+  normalizeProject(p);
   const vids=p.segments.map(s=>s.vid.status);
-  if(vids.every(v=>v==='done')) return ['done','Hoàn thiện'];
+  if(vids.length&&vids.every(v=>v==='done')) return ['done','Hoàn thiện'];
   if(vids.some(v=>['queued','processing'].includes(v)) || p.segments.some(s=>['queued','processing'].includes(s.kf.status))) return ['run','Đang sản xuất'];
   if(vids.some(v=>v==='done')) return ['','Đang làm dở'];
   return ['','Nháp'];
@@ -1323,12 +1340,12 @@ function renderProjects(){
   el.innerHTML = engSelCardHTML(null) +
     bulkBarHTML() +
     (S.projects.length? '' : '<div class="card"><p class="muted">Chưa có dự án nào. Tạo dự án ở tab Điều khiển (nút TẠO DỰ ÁN) rồi bấm “✍ Tạo kịch bản” ngay trên thẻ dự án, </p></div>') +
-    S.projects.map(p=>{ const [cls,label]=projStatus(p); const thumb=p.refsProd[0]||p.segments.find(s=>s.kf.url)?.kf.url||'';
+    S.projects.map(p=>{ try{ normalizeProject(p); const [cls,label]=projStatus(p); const thumb=p.refsProd[0]||p.segments.find(s=>s.kf.url)?.kf.url||'';
       return `<div class="card proj" onclick="App.openProject('${p.id}')"><label style="display:flex;align-items:flex-start;padding-right:6px" onclick="event.stopPropagation()"><input type="checkbox" style="width:20px;height:20px" ${bulkSel[p.id]?'checked':''} onchange="App.bulkToggle('${p.id}',this.checked)"></label>
         ${thumb?`<img class="thumb" src="${esc(thumb.startsWith('data:')?thumb:resolveUrl(thumb))}">`:'<div class="thumb"></div>'}
         <div class="meta"><div class="name">${esc(p.name)}${(()=>{ const fk=p.fmtKind||(p.charMode==='none'?'story':'review'); const F=FORMATS[fk]||{name:fk,icon:'🎬'}; const C={pov:'#e8590c',review:'#2b8a3e',fashion:'#a61e4d',family:'#1971c2',drama:'#862e9c',farm:'#5f940d',travel:'#0b7285',pet:'#e67700',story:'#495057'}[fk]||'#495057'; return ' <span class="badge" style="background:'+C+';color:#fff">'+F.icon+' '+esc(F.name)+'</span>'; })()}</div>${p.filterHealNote? `<div style="margin-top:4px"><span class="badge" style="background:#5b2d2d;color:#ffb4b4">🛡 ${esc(p.filterHealNote)}</span></div>` : ''}
         <div class="muted">${esc(p.brand||'')} ${esc(p.product||'')} · ${p.segments.length} đoạn</div>${projHealthBadge(p)}<div style="margin-top:4px"><span class="badge" style="background:#26324a;color:#a8c7fa">📝 Mẫu: ${esc(projTplName(p))}</span></div></div>
-        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?(p._vidWait?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ lượt video hàng loạt</div>':'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>'):(bulkRun.active&&bulkRun.queue.includes(p.id)?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ hàng loạt (vị trí '+(bulkRun.queue.indexOf(p.id)+1)+')</div>':(bulkRun.done.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">✅ Hàng loạt xong</div>':(bulkRun.failed.includes(p.id)?'<div style="color:#e05252;font-weight:600;margin-top:4px">⛔ Hàng loạt dừng lỗi</div>':'')))}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }).join('');
+        <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?(p._vidWait?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ lượt video hàng loạt</div>':'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>'):(bulkRun.active&&bulkRun.queue.includes(p.id)?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ hàng loạt (vị trí '+(bulkRun.queue.indexOf(p.id)+1)+')</div>':(bulkRun.done.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">✅ Hàng loạt xong</div>':(bulkRun.failed.includes(p.id)?'<div style="color:#e05252;font-weight:600;margin-top:4px">⛔ Hàng loạt dừng lỗi</div>':'')))}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }catch(e){ console.error('projCard',e); return '<div class="card proj"><div class="meta"><div class="name">⚠ Dự án lỗi dữ liệu: '+esc((p&&p.name)||'(không tên)')+'</div><div class="muted">'+esc(e&&e.message||e)+'</div></div><button class="btn small danger" onclick="event.stopPropagation();App.deleteProject(\''+(p&&p.id)+'\')">🗑 Xoá</button></div>'; } }).join('');
   _rsPos(_sv);
 }
 function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
@@ -1346,8 +1363,8 @@ function importJSON(input){ const f=input.files[0]; if(!f) return; const r=new F
 
 /* ---------------- Workspace: stages 1-2 ---------------- */
 function stageDone(p,stage){
-  if(stage===1) return p.refsChar.length>0 && p.refsProd.length>0 && p.product.trim();
-  if(stage===2) return p.segments.length>0 && p.segments.every(s=>s.vid.status==='done');
+  normalizeProject(p); if(stage===1) return p.refsChar.length>0 && p.refsProd.length>0 && p.product.trim();
+  if(stage===2) return p.segments.length>0 && p.segments.every(s=>s.vid&&s.vid.status==='done');
   if(stage===3) return !!(p.asmResult && p.asmResult.status==='done');
   if(stage===4) return !!(p.asmResult && p.asmResult.status==='done');
   return false;
@@ -1355,9 +1372,14 @@ function stageDone(p,stage){
 function _vidSnap(){ return [...document.querySelectorAll('video')].map(v=>({ src:v.getAttribute('src')||'', t:0, play:false, _v:v })).map(o=>{ try{ o.t=o._v.currentTime||0; o.play=!o._v.paused && !o._v.ended; }catch(e){} delete o._v; return o; }).filter(o=>o.src); }
 function _vidRestore(vs){ if(!vs || !vs.length) return; const now=[...document.querySelectorAll('video')]; for(const s of vs){ const v=now.find(x=>(x.getAttribute('src')||'')===s.src); if(!v) continue; try{ if(s.t>0 && Math.abs((v.currentTime||0)-s.t)>0.25) v.currentTime=s.t; if(s.play){ const pr=v.play(); if(pr && pr.catch) pr.catch(()=>{}); } }catch(e){} } }
 /* V10.99: renderWorkspace/renderProductionZone dựng lại DOM liên tục (poll task, ghép, caption) làm <video> đang xem bị khựng — _vidSnap/_vidRestore giữ vị trí + trạng thái phát qua mỗi lần vẽ lại. */
-function renderWorkspace(){
+function renderWorkspace(){ /* V10.140: khong bao gio trang man hinh */
+  try{ renderWorkspaceInner(); }
+  catch(e){ console.error('renderWorkspace',e); const ws=$('#workspace'); if(ws){ ws.classList.remove('hidden');
+    ws.innerHTML='<div class="card"><h3>⚠ Dự án này lỗi hiển thị</h3><p class="muted">'+esc(e&&e.message||e)+'</p><div class="btnrow"><button class="btn small" onclick="App.closeProject()">← Tất cả dự án</button></div></div>'; } }
+}
+function renderWorkspaceInner(){
   const _sv=_svPos(); const _vs99=_vidSnap();
-  const ws=$('#workspace'); const p=activeProject(); if(!p){ ws.classList.add('hidden'); return; }
+  const ws=$('#workspace'); const p=activeProject(); if(!p){ ws.classList.add('hidden'); return; } normalizeProject(p);
   ws.classList.remove('hidden');
   const [cls,label]=projStatus(p);
   const steps=['Nguyên liệu','Kịch bản & Sản xuất','Ghép nối','Xuất bản'];
@@ -2867,7 +2889,7 @@ function uiTaskDone(key){ delete uiTasks[key]; try{ paintActBar(); }catch(e){} }
 function collectActivity(){
   const items=[];
   for(const k of Object.keys(uiTasks)) items.push({key:'ui:'+k, label:uiTasks[k].label, stage:uiTasks[k].stage});
-  for(const p of (S.projects||[])){
+  for(const p of (S.projects||[])){ normalizeProject(p);
     const segs=p.segments||[]; const total=segs.length;
     const vidRun=segs.filter(s=>['queued','processing'].includes(s.vid.status)).length;
     const imgRun=segs.filter(s=> (s.board&&['queued','processing'].includes(s.board.status)) || ['queued','processing'].includes(s.kf.status)).length;
@@ -3207,6 +3229,20 @@ function mainKindRowHTML(){ if(S.settings.format!=='review') return ''; const k=
     <button class="${k==='dangach'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('dangach')">Đa Ngách Hàng</button>
     <button class="${k==='review'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('review')">Review</button>
   </div><p class="muted" style="margin:8px 2px 0">${k==='dangach'?'Đa Ngách Hàng: 1 đoạn 10s · storyboard 6 ô · không ảnh chuẩn':'Review: đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn như cũ'}</p></div>`; } /* V10.138 */
+function dangachProjectHTML(p){ /* V10.140: khoi phuc ham bi xoa o V10.139 (nguyen nhan trang tab Xuong khi mo du an) */
+  if(!p || p.template!=='dangach') return '';
+  const d=(p.dangach&&typeof p.dangach==='object')?p.dangach:{}; const sty=d.style?dnStyleById(d.style):null;
+  const yn=v=>v===true?'Có':v===false?'Không':'Đạo diễn đề xuất khi tạo kịch bản';
+  return '<div class="card" style="border:2px solid #2b8a3e;margin-bottom:12px">'
+   + '<div class="sechead"><span class="secnum">★</span><span class="sectitle">Kịch bản — Đa Ngách Hàng</span><span class="secchip">1 đoạn · 10s · storyboard</span></div>'
+   + (sty? '<p style="margin:4px 0"><b>Kiểu đã chọn: '+sty.id+'. '+esc(sty.name)+'</b>'+(d.reason?' — '+esc(d.reason):'')+'</p>'
+        : '<p class="muted" style="margin:4px 0">Chưa chọn kiểu — bấm Tạo kịch bản, đạo diễn sẽ chọn 1/10 kiểu hợp nhất với SP, hoặc tự chọn ở dropdown dưới.</p>')
+   + '<p class="muted" style="margin:4px 0">Thoại: <b>'+yn(d.dialogue)+'</b> · Nhân vật: <b>'+yn(d.character)+'</b> · Bối cảnh: <b>'+esc(d.bg||'đạo diễn chọn theo kiểu')+'</b></p>'
+   + '<label class="fl">Đổi kiểu (áp khi tạo lại kịch bản)</label>'
+   + '<select onchange="App.projDnStyle(this.value)"><option value="auto" '+(!sty?'selected':'')+'>Tự động — đạo diễn chọn lại</option>'
+   + DN_STYLES.map(x=>'<option value="'+x.id+'" '+(+d.style===x.id?'selected':'')+'>'+x.id+'. '+esc(x.name)+' — '+esc(x.fit)+'</option>').join('') + '</select>'
+   + '</div>';
+}
 function dnScriptBatchHTML(b){ /* V10.139: trong khung SP chi hien kieu + dropdown, khong kich ban/thoai */
   const d=b.dnChoice;
   let h='<label class="fl">🎬 Kiểu kịch bản — Đa Ngách Hàng (1 đoạn 10s · storyboard 6 ô)</label>';
