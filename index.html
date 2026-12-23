@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.137</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.138</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3197,6 +3197,17 @@ function dnApplyToPrompt(prompt, ch){
 }
 function isDnProj(p){ return !!p && p.template==='dangach'; } /* V10.137 */
 function dnBatchProd(b){ return !!b && (b.tpls||[]).includes('dangach'); }
+function mainKind(){ const st=S.settings; if(st.mainKind==='dangach'||st.mainKind==='review') return st.mainKind; return (st.template==='dangach'||(S.batch||[]).some(b=>dnBatchProd(b)))?'dangach':'review'; } /* V10.138 */
+function isDnMode(){ return S.settings.format==='review' && mainKind()==='dangach'; }
+function setMainKind(k){ if(k!=='dangach'&&k!=='review') return; const st=S.settings; st.mainKind=k; st.format='review';
+  if(k==='dangach'){ if(st.template&&st.template!=='dangach') st.prevTemplate=st.template; st.template='dangach'; st.dnDur=10; st.dnDurForced=false; st.boardMode='board'; (S.batch||[]).forEach(b=>{ b.tpls=['dangach']; }); toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để có kịch bản'); }
+  else { st.template=(st.prevTemplate&&st.prevTemplate!=='dangach')?st.prevTemplate:'review'; (S.batch||[]).forEach(b=>{ b.tpls=(b.tpls||[]).filter(t=>t!=='dangach'); if(!b.tpls.length) b.tpls=['review']; }); toast('Review: hiển thị đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn'); }
+  save(); renderControl(); }
+function mainKindRowHTML(){ if(S.settings.format!=='review') return ''; const k=mainKind();
+  return `<div class="card" style="padding:12px"><div class="segbtn" style="gap:10px">
+    <button class="${k==='dangach'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('dangach')">Đa Ngách Hàng</button>
+    <button class="${k==='review'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('review')">Review</button>
+  </div><p class="muted" style="margin:8px 2px 0">${k==='dangach'?'Đa Ngách Hàng: 1 đoạn 10s · storyboard 6 ô · không ảnh chuẩn':'Review: đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn như cũ'}</p></div>`; } /* V10.138 */
 function dnScriptBatchHTML(b){
   const sc=b.dnScript;
   let h='<label class="fl">📝 Kịch bản — Đa Ngách Hàng (1 đoạn · mặc định 10s · storyboard 6 ô, không ảnh chuẩn)</label>';
@@ -3855,7 +3866,7 @@ function renderOptions(){
     ${!st.bgImage?'<p class="muted" style="margin-top:5px">Ảnh bối cảnh không bắt buộc</p>':''}`:''}
   </div>
 
-  ${(st.format==='review'&&(st.template==='dangach'||(S.batch||[]).some(b=>(b.tpls||[]).includes('dangach'))))?dangachPanelHTML(st):'' /* V10.136 */}
+  ${isDnMode()?dangachPanelHTML(st):'' /* V10.138 */}
   <div id="batchSlot"></div>
 
   ${st.format==='review'?'':`
@@ -3890,11 +3901,11 @@ function renderOptions(){
   <div class="card">
     <div class="sechead"><span class="secnum">${st.format==='review'?4:5}</span><span class="sectitle">Hình ảnh & số lượng</span>
       <span class="secchip">${st.format==='fashion'&&fm.fashMode==='trans'? ('2 cảnh · '+(+fm.transDur1||8)+'s + '+(+fm.transDur2||10)+'s · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='mix'? ('2 đoạn × 8s · Hook + 5 look · '+st.ratio) : st.format==='fashion'&&fm.fashMode==='hook'? ('2 đoạn × 8s · Hook + 1 bộ · '+st.ratio) : (st.format==='review'&&st.template==='dangach')? ('Đa Ngách Hàng: 1 đoạn × '+(dnControls(st).durForced?dnControls(st).dur+'s':'10s/15s')+' · 9:16') : (st.format==='review'&&st.template==='sieungan10')? ('Siêu ngắn 10s: 1 clip × 10s · 9:16') : (st.format==='review'&&st.template==='director')? ('Siêu ngắn: 2 đoạn × 8s · '+st.ratio) : (st.scenes+' cảnh · '+(st.sceneDur||10)+'s/cảnh · '+st.ratio)}</span></div>
-    ${(st.format==='review'&&((S.batch||[]).length&&(S.batch||[]).every(b=>dnBatchProd(b))))?`<p class="muted">Đa Ngách Hàng: cố định 1 đoạn, mặc định 10s (đổi 15s ở tab điều khiển riêng), storyboard 6 ô, không tạo ảnh chuẩn — số cảnh/thời lượng/chế độ keyframe đã ẩn.</p>`:''}
-    ${(st.format!=='fashion'&&!(st.format==='review'&&(S.batch||[]).length&&(S.batch||[]).every(b=>dnBatchProd(b))))?`
+    ${isDnMode()?`<p class="muted">Đa Ngách Hàng: cố định 1 đoạn, mặc định 10s (đổi 15s ở tab điều khiển riêng), storyboard 6 ô, không tạo ảnh chuẩn — số cảnh/thời lượng/chế độ keyframe đã ẩn.</p>`:''}
+    ${(st.format!=='fashion'&&!isDnMode())?`
     <label class="fl">Số cảnh / video</label>
     <div class="segbtn">${[2,3,4,5].map(n=>`<button class="${st.scenes===n?'active':''}" onclick="App.setOptNum('scenes',${n})">${n} cảnh</button>`).join('')}</div>`:''}
-    ${((st.format==='fashion'&&(fm.fashMode==='trans'||fm.fashMode==='mix'||fm.fashMode==='hook'))||(st.format==='review'&&(S.batch||[]).length&&(S.batch||[]).every(b=>dnBatchProd(b))))?'':`
+    ${((st.format==='fashion'&&(fm.fashMode==='trans'||fm.fashMode==='mix'||fm.fashMode==='hook'))||isDnMode())?'':`
     <label class="fl">Thời lượng mỗi cảnh (8–15 giây)</label>
     <select onchange="App.setOptNum('sceneDur',this.value)">${[8,9,10,11,12,13,14,15].map(n=>`<option value="${n}" ${(+st.sceneDur||10)===n?'selected':''}>${n} giây / cảnh</option>`).join('')}</select>`}
     <label class="fl">Tỷ lệ khung hình</label>
@@ -3903,12 +3914,12 @@ function renderOptions(){
       <button class="${st.ratio==='16:9'?'active':''}" onclick="App.setOpt('ratio','16:9')">16:9</button>
       <button class="${st.ratio==='1:1'?'active':''}" onclick="App.setOpt('ratio','1:1')">1:1</button>
     </div>
-    ${(st.format==='review'&&(S.batch||[]).length&&(S.batch||[]).every(b=>dnBatchProd(b)))?'':`<label class="fl">Chế độ hình ảnh từng cảnh</label>
+    ${isDnMode()?'':`<label class="fl">Chế độ hình ảnh từng cảnh</label>
     <div class="segbtn">
       <button class="${st.boardMode!=='board'?'active':''}" onclick="App.setOpt('boardMode','kf')">Keyframe thường</button>
       <button class="${st.boardMode==='board'?'active':''}" onclick="App.setOpt('boardMode','board')">Storyboard 6 ô</button>
     </div>`}
-    <div class="muted">${(st.format==='review'&&(S.batch||[]).length&&(S.batch||[]).every(b=>dnBatchProd(b)))?'Đa Ngách Hàng dùng storyboard 6 ô: sheet gen từ ảnh SP + ref nhân vật (khi có nhân vật), không qua ảnh chuẩn. ':'Storyboard: mỗi cảnh gen 1 sheet 6 ô, video bám theo từng ô; cảnh sau nối từ ô cuối của cảnh trước — liền mạch, ít lệch bối cảnh và sản phẩm hơn. Keyframe thường: mỗi cảnh 1 ảnh mở đầu, cảnh sau tự neo bối cảnh theo ảnh cảnh 1.'}</div>
+    <div class="muted">${isDnMode()?'Đa Ngách Hàng dùng storyboard 6 ô: sheet gen từ ảnh SP + ref nhân vật (khi có nhân vật), không qua ảnh chuẩn. ':'Storyboard: mỗi cảnh gen 1 sheet 6 ô, video bám theo từng ô; cảnh sau nối từ ô cuối của cảnh trước — liền mạch, ít lệch bối cảnh và sản phẩm hơn. Keyframe thường: mỗi cảnh 1 ảnh mở đầu, cảnh sau tự neo bối cảnh theo ảnh cảnh 1.'}</div>
     <label class="fl">Số phiên bản mỗi sản phẩm</label>
     <div class="segbtn">${[1,2,3].map(n=>`<button class="${st.versions===n?'active':''}" onclick="App.setOptNum('versions',${n})">${n} video</button>`).join('')}</div>
     <label class="fl">Phong cách hình ảnh</label>
@@ -3943,7 +3954,7 @@ function delCharRef(i){ S.settings.charRefs.splice(i,1); save(); renderControl()
 async function addBg(input){ const f=input.files[0]; if(f){ try{ S.settings.bgImage=await downscaleImage(f); }catch(e){} } input.value=''; save(); renderControl(); }
 function delBg(){ S.settings.bgImage=''; save(); renderControl(); }
 function presetSnapshot(){ const s=S.settings; const o={};
-  ['charMode','template','language','region','voice','scenes','ratio','versions','noPrice','style','speakMode','expression','hookStyle','retry','dialogue','animalTalk','useChar2','format','activeChar','char2','dnStyle','dnDialogue','dnChar','dnDur','dnDurForced','dnBg'].forEach(k=>o[k]=s[k]);
+  ['charMode','template','language','region','voice','scenes','ratio','versions','noPrice','style','speakMode','expression','hookStyle','retry','dialogue','animalTalk','useChar2','format','activeChar','char2','dnStyle','dnDialogue','dnChar','dnDur','dnDurForced','dnBg','mainKind','prevTemplate'].forEach(k=>o[k]=s[k]);
   return o; }
 function savePreset(){ const name=($('#presetName').value||'').trim(); if(!name){ toast('Nhập tên mẫu trước'); return; }
   S.settings.presets=S.settings.presets.filter(p=>p.name!==name); S.settings.presets.push({name, data:presetSnapshot()});
@@ -3954,7 +3965,7 @@ function deletePreset(){ const i=parseInt($('#presetSel').value,10); if(isNaN(i)
   S.settings.presets.splice(i,1); save(); renderControl(); }
 
 /* ---------------- Batch products ---------------- */
-function newBatchProduct(){ return { id:uid(), name:'', category:'', desc:'', images:[], tpls:['review'], charId:'', occasion:'', price:'' }; } /* V10.83: price = giá bán VNĐ của SP ('' = chưa nhập) */ /* V10.81: occasion riêng từng SP ('' = theo dịp mặc định chung) */ /* V10.64: tpls/charId = gán mẫu + nhân vật riêng cho SP này */
+function newBatchProduct(){ return { id:uid(), name:'', category:'', desc:'', images:[], tpls:[mainKind()==='dangach'?'dangach':'review'], charId:'', occasion:'', price:'' }; } /* V10.138 */ /* V10.83: price = giá bán VNĐ của SP ('' = chưa nhập) */ /* V10.81: occasion riêng từng SP ('' = theo dịp mặc định chung) */ /* V10.64: tpls/charId = gán mẫu + nhân vật riêng cho SP này */
 function batchTotals(){ const n=S.batch.filter(b=>b.name.trim()).length; return { products:n, videos:n*S.settings.versions }; }
 function renderBatch(){
   const z=$('#batchSlot'); if(!z) return; const t=batchTotals(); const st=S.settings;
@@ -3968,7 +3979,7 @@ function renderBatch(){
     const rb0=$('#runBar'); if(rb0) rb0.innerHTML=`<button class="goldbtn" id="scriptBtn" onclick="App.createProjectsOnly()" ${(batchRunning||scriptRunning)?'disabled':''}>${scriptRunning? 'ĐANG TẠO KỊCH BẢN Ở XƯỞNG…' : 'TẠO DỰ ÁN'}</button>`;
     return;
   }
-  z.innerHTML=`<div class="card">
+  z.innerHTML=mainKindRowHTML()+`<div class="card">
     <div class="sechead"><span class="secnum">${st.format==='pov'?1:2}</span><span class="sectitle">Sản phẩm & Kịch bản</span><span class="secchip">${t.products} SP · ${t.videos} video</span></div>${needsProd?'':`<div class="switchrow"><span style="flex:1; font-weight:700">Thêm sản phẩm vào dạng này</span><span class="switch"><input type="checkbox" checked onchange="App.setFmtBool('useProducts',this.checked)"><i></i></span></div>`}
     ${S.batch.map((b,i)=>`<div class="prodrow">
       <div class="phead"><span class="pnum">${i+1}</span><span style="flex:1"></span>
@@ -3982,16 +3993,16 @@ function renderBatch(){
       <textarea style="min-height:40px; margin-top:8px" placeholder="Mô tả sản phẩm (điểm bán hàng, chất liệu, công dụng...)" oninput="App.setBatch('${b.id}','desc',this.value)">${esc(b.desc)}</textarea>
       ${(st.format==='fashion'||st.format==='pov')? '' : `<label class="fl">Giá bán của SP này (VNĐ) — đạo diễn căn thang giá cho trò chơi giá ở mẫu Review và neo deal ở mẫu Siêu sale</label>
       <input type="text" inputmode="numeric" placeholder="Ví dụ: 65000 — để trống = không chơi trò giá, giấu kết quả" value="${esc(b.price||'')}" oninput="App.batchSetPrice('${b.id}',this.value)" style="width:100%">`}
-      ${(st.format==='fashion'||dnBatchProd(b))? '' : `<label class="fl">Bối cảnh cho SP này — trang phục + bối cảnh ăn theo dịp</label>
+      ${(st.format==='fashion'||isDnMode())? '' : `<label class="fl">Bối cảnh cho SP này — trang phục + bối cảnh ăn theo dịp</label>
       <div class="segbtn">
         ${Object.entries(OCCASIONS).map(([k,v])=>`<button class="${(b.occasion||st.occasion||'thuong')===k?'active':''}" onclick="App.batchSetOccasion('${b.id}','${k}')">${v}</button>`).join('')}
       </div>`}
       ${st.format==='fashion'
         ? `<div style="font-size:12px; color:var(--mut); margin:2px 0 10px">Ngách thời trang không dùng mẫu kịch bản review — kiểu kịch bản (Nói thử đồ / Transition / 1 món nhiều kiểu / Biến hình) chọn ở mục 3 bên dưới, áp cho mọi SP trong đợt.</div>`
-        : dnBatchProd(b)
+        : isDnMode()
         ? `<label class="fl">Dạng video cho SP này</label>
-      <div class="choicegrid"><button class="choice row sel" onclick="App.batchSetTpl('${b.id}','dangach')"><span class="ct">Đa Ngách Hàng — 1 đoạn 10s · storyboard</span><span style="color:#27b45e;font-weight:700">✓</span></button></div>
-      <p class="muted" style="margin:4px 0">Đang dùng Đa Ngách Hàng nên các mẫu khác + dịp bối cảnh đã ẩn. Bấm vào thẻ Đa Ngách Hàng để đổi về mẫu thường.</p>
+      <div class="choicegrid"><button class="choice row sel"><span class="ct">Đa Ngách Hàng — 1 đoạn 10s · storyboard</span><span style="color:#27b45e;font-weight:700">✓</span></button></div>
+      <p class="muted" style="margin:4px 0">Đang dùng Đa Ngách Hàng nên các mẫu khác + dịp bối cảnh đã ẩn. Muốn về giao diện cũ, bấm Review ở hàng chọn dạng phía trên.</p>
       ${dnScriptBatchHTML(b)}`
         : `<label class="fl">Mẫu kịch bản cho SP này — tối đa 3 (để trống = mặc định Review sản phẩm)</label>
       <div class="choicegrid">
@@ -4012,7 +4023,7 @@ function setBatch(id,k,v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b[
 function addBatch(){ S.batch.push(newBatchProduct()); save(); renderBatch(); }
 /* V10.64: gán mẫu + nhân vật ngay trên thẻ sản phẩm (tab Điều khiển) */
 function batchSetTpl(id, tpl){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.tpls=b.tpls||[]; const i=b.tpls.indexOf(tpl);
-  if(tpl==='dangach' && i<0){ b.tpls=['dangach']; S.settings.dnDur=10; S.settings.dnDurForced=false; S.settings.boardMode='board'; toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để có kịch bản'); } /* V10.137: dang rieng, an mau khac + dip */
+  if(tpl==='dangach' && i<0){ S.settings.mainKind='dangach'; S.settings.template='dangach'; b.tpls=['dangach']; S.settings.dnDur=10; S.settings.dnDurForced=false; S.settings.boardMode='board'; toast('Đa Ngách Hàng: mặc định 1 đoạn 10s, storyboard 6 ô, không ảnh chuẩn — bấm Phân tích để có kịch bản'); } /* V10.137: dang rieng, an mau khac + dip */
   else if(i>=0) b.tpls.splice(i,1);
   else { if(b.tpls.length>=3){ toast('Mỗi sản phẩm tối đa 3 mẫu — bỏ bớt 1 mẫu trước'); return; } b.tpls.push(tpl); }
   save(); renderOptions(); renderBatch(); } /* V10.136: hien/an tab Da Ngach */
@@ -4021,7 +4032,7 @@ function batchSetChar(id, cid){ const b=S.batch.find(x=>x.id===id); if(!b) retur
 function batchSetOccasion(id, v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.occasion=v||''; if(b.occasion) S.settings.occasion=b.occasion; save(); renderBatch(); toast('Đã chọn bối cảnh cho SP này: '+(OCCASIONS[b.occasion]||b.occasion)); } /* V10.114: bối cảnh là nút bấm trên thẻ SP — bấm là gán luôn cho SP này, đồng thời nhớ làm mặc định cho SP thêm sau */
 /* V10.83: giá bán riêng từng SP — đầu vào căn thang giá trò chơi giá (mẫu Review) */
 function batchSetPrice(id, v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.price=String(v||'').replace(/[^\d]/g,''); save(); }
-Object.assign(window.App,{ batchSetTpl, batchSetChar, batchSetOccasion, batchSetPrice });
+Object.assign(window.App,{ batchSetTpl, batchSetChar, batchSetOccasion, batchSetPrice, setMainKind });
 
 function delBatch(id){ S.batch=S.batch.filter(x=>x.id!==id); save(); renderBatch(); }
 async function addBatchImgs(id,input){ const b=S.batch.find(x=>x.id===id); if(!b) return;
