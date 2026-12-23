@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.143</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.144</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -2182,6 +2182,10 @@ async function buildBoardGen(proj, seg){
   let prompt=CHAR_LOCK+GRID_LOCK+sceneDesc;
   if(isPOVb) prompt=GRID_LOCK+'FIRST-PERSON POV LOCK: every panel is shot from the user\'s own eyes looking DOWN at the work surface — only the user\'s two hands (the SAME hands and sleeves in all 6 panels) and the product; NO face, NO head, NO body, NO standing person in any panel. '+sceneDesc;
   if(dnNoChar) prompt=GRID_LOCK+'HANDS-ONLY LOCK: no face and no full person in any panel — only hands operating the product. '+sceneDesc;
+  /* V10.144: boc chuoi nhip o co dinh theo kieu Da Ngach — panel 1 van de, o cuoi ket qua */
+  if(isDnProj(proj)){ const dnSty=(proj.dangach&&proj.dangach.style)||1;
+    const ORDER_LOCK='PANEL STORY ORDER LOCK (mandatory, overrides the panel description below if it conflicts): the panels MUST follow this exact story order, left to right, top to bottom: '+dnPanelChain(dnSty).en+'. Panel 1 is ALWAYS the problem/pain/before state — NEVER open with holding up or showing off the product when the style needs the problem first. NEVER make every panel a clean surface with a pretty product: the dirty/broken/messy BEFORE state must be clearly visible in the early panels, then the treatment, then the AFTER result in the last panel. ';
+    prompt=prompt.replace('PANEL CONTENT: ', ORDER_LOCK+'PANEL CONTENT: '); }
   return {prompt:prompt, imgs:imgs, useAnchor:useAnchor};
 }
 /* V10.14: một lượt gọi engine tạo sheet (Flow hoặc Muse) — dùng cho gen chính và lượt gen lại khi QC lưới sai */
@@ -3169,6 +3173,32 @@ const DN_STYLES=[
  {id:9,name:'So sánh cũ/mới',fit:'SP thay thế đồ cũ hay hỏng/bất tiện',beat:'đồ cũ hỏng/bất tiện trên tay 0–2s → đồ mới cận rõ nhãn → dùng thật chứng minh 2,8–3,7s khóa cứng/pan nhẹ → treo/cất gọn chốt toàn cảnh; nhịp đều ~2s/cảnh, 5–6 điểm cắt/10s, cùng trục máy để đối chiếu công bằng.'},
  {id:10,name:'Trao người thân',fit:'đồ uống/thực phẩm/chăm sóc hợp tặng người thân',beat:'pha chế/chuẩn bị cận tay 2,8–3,7s (rót/khuấy cắt khi dòng chảy chạm đỉnh) → bưng trao người thân → người thân dùng thật + biểu cảm, chốt cảm xúc gia đình pull-back/giữ tĩnh; cắt 3–5 điểm/10s, một bối cảnh nhà thật.'}
 ];
+/* V10.144 (TD bao storyboard thieu canh ban/noi dau truoc, nhay thang cam SP + lau ban sach):
+   chuoi nhip o storyboard CO DINH tung kieu — o storyboard phai theo dung thu tu nay */
+const DN_PANELS={
+ 1:{vi:'ô 1 nỗi đau cực đoan cận (bề mặt bẩn/mờ/xước/hỏng rõ, CHƯA có SP), ô 2 SP xuất hiện cận rõ nhãn, ô 3–4 thao tác xử lý cận (rót/xịt/lau lên đúng chỗ bẩn), ô 5 biến hình nửa chừng thấy rõ nửa bẩn nửa sạch đối chiếu, ô cuối kết quả toàn cảnh sạch bóng + người chốt',
+    en:'panel 1 = extreme close-up of the problem/pain (the dirty, dull, scratched or damaged surface clearly visible, product NOT in frame yet); panel 2 = the product appears, close-up with label readable; panels 3-4 = close-up of the treatment being applied onto the dirty spot; panel 5 = half-transformed surface, dirty half vs clean half clearly contrasted; last panel = wide shot of the finished clean result with the person presenting it'},
+ 2:{vi:'ô 1 toàn bộ SP + đống đồ lộn xộn chưa sắp xếp, các ô giữa mỗi ô đúng 1 chức năng/ngăn đang dùng thật, ô cuối toàn cảnh gọn gàng mọi thứ vào đúng chỗ + tay chạm chốt',
+    en:'panel 1 = the whole product with the messy unorganized items beside it; middle panels = exactly one function/compartment in real use per panel; last panel = wide shot of everything neatly organized in place, hand touching it to close'},
+ 3:{vi:'ô 1 không gian trống/góc nhà chưa có SP, ô 2 tay đặt SP vào đúng vị trí, ô 3–4 cận chi tiết đẹp nhất của SP, ô cuối toàn cảnh sống có người sinh hoạt cạnh SP đã đặt xong',
+    en:'panel 1 = the empty corner/space before the product arrives; panel 2 = hands placing the product into position; panels 3-4 = close-up of its finest details; last panel = wide living shot with a person beside the placed product'},
+ 4:{vi:'ô 1 hook cầm SP cận mặt đưa về máy quay, ô 2–3 kết cấu cận (xé/rót/khuấy thấy rõ chất), ô 4–5 dùng thử biểu cảm thật, ô cuối cận mặt chốt đưa SP về máy quay',
+    en:'panel 1 = hook: holding the product close to her face toward camera; panels 2-3 = extreme close-up of texture (tearing/pouring/stirring); panels 4-5 = tasting/using it with a real expression; last panel = close-up presenting the product to camera'},
+ 5:{vi:'ô 1 mặt/da trước khi dùng (khô/thiếu sức sống), các ô giữa mỗi ô 1 bước cực cận chất lỏng chạm da, ô cuối da sau khi dùng căng bóng + bộ SP tĩnh',
+    en:'panel 1 = skin before use (dry, dull); middle panels = one step each, extreme close-up of liquid touching skin; last panel = glowing skin after use beside the product set'},
+ 6:{vi:'ô 1 tình huống gây cười/nỗi khổ nhân vật 1, ô 2 nhân vật 2 phản ứng, ô 3–4 SP xuất hiện làm bước ngoặt, ô 5 dùng SP giải quyết, ô cuối cả hai chốt biểu cảm + SP rõ',
+    en:'panel 1 = the funny problem situation with character 1; panel 2 = character 2 reacting; panels 3-4 = the product appears as the turning point; panel 5 = using the product to solve it; last panel = both characters closing with the product clearly visible'},
+ 7:{vi:'ô 1 thú cưng + SP toàn cảnh, ô 2–3 cận cơ chế hoạt động, các ô cuối thú dùng thật cận ngang tầm thú, ô cuối thú đang dùng giữ tĩnh',
+    en:'panel 1 = wide shot of the pet and the product; panels 2-3 = close-up of the mechanism working; final panels = the pet really using it at pet eye level; last panel = the pet using it, held still'},
+ 8:{vi:'ô 1 người đi về phía máy quay, núi hàng xếp chồng sau lưng, ô 2 cận mặt cầm SP hô, ô 3 cực cận nhãn, ô cuối ôm SP chỉ xuống chốt',
+    en:'panel 1 = the seller walking toward camera with stacked product mountain behind; panel 2 = close-up holding the product shouting the deal; panel 3 = extreme close-up of the label; last panel = hugging the product and pointing down to close'},
+ 9:{vi:'ô 1 đồ cũ hỏng/bất tiện trên tay cận rõ lỗi, ô 2 đồ mới cận rõ nhãn, ô 3–4 dùng đồ mới thật chứng minh, ô cuối treo/cất gọn toàn cảnh',
+    en:'panel 1 = the old broken/inconvenient item in hand, its flaw clearly visible; panel 2 = the new product close-up with label readable; panels 3-4 = really using the new product as proof; last panel = wide shot of it hung/stored neatly'},
+ 10:{vi:'ô 1 pha chế/chuẩn bị cận tay, ô 2 bưng trao người thân, ô 3–4 người thân dùng thật biểu cảm, ô cuối cả hai trong khung chốt cảm xúc gia đình',
+    en:'panel 1 = close-up hands preparing/making it; panel 2 = carrying and handing it to the loved one; panels 3-4 = the loved one really using it with expression; last panel = both in frame, warm family closing shot'}
+};
+const DN_ORDER_VI='LUẬT NHỊP CẢNH BẮT BUỘC (V10.144 — TD bắt lỗi storyboard thiếu cảnh bẩn nhảy thẳng cầm SP): scene_script, timeline vid_prompt và từng ô storyboard PHẢI đi đúng chuỗi nhịp cố định của kiểu đã chọn theo đúng thứ tự, không đảo, không bỏ nhịp đầu. CẤM mở đầu bằng cầm SP khoe/cầm SP cận mặt ở các kiểu cần nỗi đau/vấn đề trước (kiểu 1, 2, 3, 5, 9): ô/shot đầu tiên là vấn đề/nỗi đau/bề mặt bẩn/trạng thái trước khi dùng, SP chỉ xuất hiện từ nhịp thứ hai. CẤM mọi ô/shot đều là bề mặt sạch sẵn + SP đẹp: phải thấy rõ trạng thái TRƯỚC (bẩn/hỏng/lộn xộn/khô) rồi mới tới hướng xử lý và kết quả SAU. Ô/shot cuối luôn là kết quả + chốt. ';
+function dnPanelChain(id){ return DN_PANELS[+id]||DN_PANELS[1]; }
 function dnStyleById(id){ return DN_STYLES.find(s=>s.id===+id)||null; }
 function dnControls(st){ st=st||{}; return { style:(st.dnStyle&&st.dnStyle!=='auto')?+st.dnStyle:'auto',
   dialogue:'auto', character:'auto', dur:10, durForced:true, bg:'' }; } /* V10.139: ep cung 10s, thoai/nhan vat dao dien de xuat, bo nut ep */
@@ -3199,8 +3229,9 @@ const DN_CAMERA_VI='LUẬT CAMERA NỀN BẮT BUỘC MỌI KIỂU (học từ 18
 function dangachStyleEntry(st){
   if(!isDaNgach(st)) return '';
   const c=dnControls(st); const price=parseInt(String(st.price||'').replace(/[^\d]/g,''),10)||0;
-  const list=DN_STYLES.map(s=>s.id+'. '+s.name+' (hợp: '+s.fit+') — nhịp: '+s.beat).join('\n');
+  const list=DN_STYLES.map(s=>s.id+'. '+s.name+' (hợp: '+s.fit+') — nhịp: '+s.beat+' CHUỖI Ô STORYBOARD CỐ ĐỊNH: '+dnPanelChain(s.id).vi+'.').join('\n');
   return 'LUẬT RIÊNG MẪU "ĐA NGÁCH HÀNG" (TD chốt 23/12 — KHUNG XƯƠNG của kịch bản, GHI ĐÈ mọi mô tả cấu trúc chung, công thức hook chung, luật đếm từ/câu chung, staging bàn giới thiệu chung và luật camera tĩnh chung): video là MỘT ĐOẠN DUY NHẤT đúng 10 giây, dọc 9:16. ĐẠO DIỄN TỰ NHÌN ẢNH SẢN PHẨM + ĐIỂM BÁN để chọn ĐÚNG 1 trong 10 KIỂU KỊCH BẢN dưới đây hợp nhất với sản phẩm này, đồng thời ĐỀ XUẤT: có/không thoại, có/không nhân vật, bối cảnh cụ thể — rồi viết kịch bản ĐÚNG kiểu đã chọn (không trộn kiểu):\n'+list+'\n'
+   + DN_ORDER_VI
    + 'QUYẾT ĐỊNH BẮT BUỘC TRƯỚC KHI VIẾT: chọn kiểu trước, rồi mới viết scene_script + dialogue theo đúng nhịp của kiểu đó và đúng thời lượng đã chốt. '
    + (c.style!=='auto' ? 'TD ĐÃ ĐỔI KIỂU THỦ CÔNG: bắt buộc dùng kiểu '+c.style+' ('+(dnStyleById(c.style)||{}).name+'), không tự đổi kiểu khác; reason ghi 1 dòng vì sao kiểu này hợp sản phẩm. ' : 'Kiểu do đạo diễn tự chọn; reason ghi đúng 1 dòng ngắn vì sao kiểu đó hợp sản phẩm này nhất. ')
    + 'Thoại do đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). '
@@ -3218,12 +3249,12 @@ function dnChosenOf(st){ if(st&&st.dnChosen&&st.dnChosen.style) return st.dnChos
 function dangachPromptEntry(st){
   if(!isDaNgach(st)) return '';
   const ch=dnChosenOf(st); const sty=dnStyleById(ch.style)||DN_STYLES[0];
-  return 'LUẬT PROMPT RIÊNG MẪU "ĐA NGÁCH HÀNG" (GHI ĐÈ luật camera tĩnh/jump-cut-only chung và hook performance chung): kiểu đã chốt '+ch.style+'. '+sty.name+' — nhịp riêng bắt buộc: '+sty.beat+' Thời lượng đoạn đúng '+ch.duration+' giây, 1 đoạn duy nhất, dọc 9:16. Bối cảnh: '+(ch.bg||'một bối cảnh thật duy nhất theo profile.environment')+' — giữ nguyên suốt clip, ánh sáng tự nhiên. '
+  return 'LUẬT PROMPT RIÊNG MẪU "ĐA NGÁCH HÀNG" (GHI ĐÈ luật camera tĩnh/jump-cut-only chung và hook performance chung): kiểu đã chốt '+ch.style+'. '+sty.name+' — nhịp riêng bắt buộc: '+sty.beat+' CHUỖI Ô STORYBOARD CỐ ĐỊNH CỦA KIỂU NÀY (sb_prompt và timeline vid_prompt phải theo đúng thứ tự từng ô): '+dnPanelChain(ch.style).vi+'. '+DN_ORDER_VI+'Thời lượng đoạn đúng '+ch.duration+' giây, 1 đoạn duy nhất, dọc 9:16. Bối cảnh: '+(ch.bg||'một bối cảnh thật duy nhất theo profile.environment')+' — giữ nguyên suốt clip, ánh sáng tự nhiên. '
    + DN_CAMERA_VI+' '
    + 'TIMELINE vid_prompt: mỗi shot đúng 1 dòng "<từ>–<đến>s — Shot <số>: <hành động> | Camera: <cỡ cảnh mở + ĐÚNG 1 chuyển động camera (slow push-in / locked-off / gentle pan following the transformation / pull-back / hold still)> | Cut point: <cắt ngay khi hành động chạm đỉnh nào> | Duration: <thời lượng shot> | '+(ch.dialogue?'Dialogue: <thoại nguyên văn của shot>':'Sound: <tiếng động tác thật của shot>')+'"; cộng dồn mốc giây đủ đúng '+ch.duration+'s, không chừa trống. '
    + (ch.dialogue ? 'CÓ THOẠI: nhúng nguyên văn toàn bộ dialogue vào timeline đúng thứ tự, mỗi câu đúng 1 lần; khối VOICE FINISH LOCK + mốc từng câu (SENTENCE TIMING LOCK) theo luật 7 giữ nguyên, nói hết mọi chữ trước giây cuối; tiếng động tác thật nhỏ hơn thoại. ' : 'KHÔNG THOẠI (bắt buộc): vid_prompt ghi rõ "NO DIALOGUE, NO VOICEOVER, NO SPEECH — only real diegetic action sounds"; tuyệt đối không khối VOICE PROFILE/VOICE COMPLETION/VOICE FINISH LOCK, không lời thoại nào trong timeline; chỉ tiếng động tác thật (xịt, rót, lau, click, đặt đồ...) khớp từng shot. ')
    + (ch.character ? 'CÓ NHÂN VẬT: dùng nhân vật sẵn trong app — FACE + HAIR LOCK: "the adult woman\'s face and hairstyle are 100% IDENTICAL to the reference images in every frame and every shot — same face, same features and proportions, same hairstyle; never beautify, reshape, slim, age or swap her face or hair." kf_prompt/sb_prompt mở đầu đúng kiểu đã chốt, mặt + tóc khóa theo ref. ' : 'KHÔNG NGƯỜI CHỈ TAY (bắt buộc): "HANDS ONLY — NO FACE EVER: only the user\'s hands and forearms appear; NO face, NO head, NO hair, NO body, NO reflection of a person in any frame." kf_prompt/sb_prompt cũng chỉ tay + sản phẩm, tuyệt đối không mặt người; bỏ FACE LOCK/ACTING DIRECTION/HOOK PERFORMANCE cận mặt. ')
-   + 'STORYBOARD KHÔNG ẢNH CHUẨN: sb_prompt là sheet NHIỀU Ô 6–9 ô (2×3 hoặc 3×3 tuỳ số nhịp cảnh, càng nhiều ô càng nhiều cảnh càng hút, cấm 1 ô) gen thẳng từ ảnh SP'+(ch.character?' + ảnh ref nhân vật (mặt/tóc khóa theo ref, trang phục theo profile.wardrobe)':' (chỉ tay + SP, không người)')+'; TUYỆT ĐỐI không nhắc anchor/ảnh chuẩn/IMAGE 1 trong sb_prompt, không khối REFERENCE LOCK/OUTFIT LOCK theo anchor. '
+   + 'STORYBOARD KHÔNG ẢNH CHUẨN: sb_prompt phải mô tả từng ô theo đúng chuỗi nhịp cố định của kiểu (panel 1 = vấn đề/nỗi đau, ô cuối = kết quả) rồi mới tới sheet NHIỀU Ô 6–9 ô (2×3 hoặc 3×3 tuỳ số nhịp cảnh, càng nhiều ô càng nhiều cảnh càng hút, cấm 1 ô) gen thẳng từ ảnh SP'+(ch.character?' + ảnh ref nhân vật (mặt/tóc khóa theo ref, trang phục theo profile.wardrobe)':' (chỉ tay + SP, không người)')+'; TUYỆT ĐỐI không nhắc anchor/ảnh chuẩn/IMAGE 1 trong sb_prompt, không khối REFERENCE LOCK/OUTFIT LOCK theo anchor. '
    + 'Cấm chữ overlay/phụ đề/banner/nút bấm/logo mới trong khung hình (phụ đề chức năng ở kiểu 2 chỉ là ý trong scene_script, không render lên video).';
 }
 function dnApplyToPrompt(prompt, ch){
