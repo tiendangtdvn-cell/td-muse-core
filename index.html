@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.147</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.148</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1873,7 +1873,9 @@ async function startVideoTask(proj,seg,fromRetry){
     }
     /* V10.15 (TD chốt): đường Flow KHÔNG nối khung cuối đoạn trước nữa (board vốn đã vậy; keyframe thường giờ dùng đúng keyframe + ảnh SP). Đường Muse giữ nối khung như cũ. */
     const pvV=proj.segments[idx-1]; if(pvV && pvV.endFrame && seg.vid.engine!=='flow' && !isBoardVid && proj.fmtKind!=='fashion'){ try{ vimgs.push(await urlToDataURI(pvV.endFrame)); }catch(e){} } /* V10.47: thời trang không nối khung cuối — tham chiếu duy nhất là ảnh chuẩn */
-    let effVP=withPanelToVideoLock(withVoiceFinishLock((seg.promptVid&&seg.promptVid.trim())||buildVideoPrompt(proj,seg,idx), seg.dialogue, genDur), proj, seg, genDur); /* V10.147: khoa bam tung o storyboard */ /* V10.135: khoa tang luc + moc tung cau theo thoi luong doan, du an cu cung ap */
+    const dnNoDlg=isDnProj(proj)&&proj.dangach&&proj.dangach.dialogueMode==='no'; /* V10.148 */
+    let effVP=withPanelToVideoLock(withVoiceFinishLock((seg.promptVid&&seg.promptVid.trim())||buildVideoPrompt(proj,seg,idx), dnNoDlg?'':seg.dialogue, genDur), proj, seg, genDur);
+    if(dnNoDlg) effVP=dnApplyToPrompt(effVP,{dialogue:false,character:!(proj.dangach&&proj.dangach.character===false)}); /* V10.147: khoa bam tung o storyboard */ /* V10.135: khoa tang luc + moc tung cau theo thoi luong doan, du an cu cung ap */
     /* V10.23 (TD chốt 24/11): prompt video của Gemini dùng NGUYÊN VĂN — gỡ toàn bộ lớp bọc cũ của app (khoá cuối, preamble storyboard/multi-shot, khoá sản phẩm/diễn xuất, voice completion). Mọi chỉ dẫn cần thiết Gemini đã tự viết trong prompt theo luật của lệnh đạo diễn. */
     if(seg.vid.engine==='flow'){
       seg.vid.status='processing'; setStage(seg.vid,'sent'); save(); renderProductionZone();
@@ -1891,7 +1893,7 @@ async function startVideoTask(proj,seg,fromRetry){
         let pr=null;
         try{ pr=await remakeSegPromptsViaDirector(proj, seg); }catch(_e){ pr=null; }
         if(!pr || !pr.vid_prompt || pr.vid_prompt===effVP) throw e;
-        effVP=withPanelToVideoLock(withVoiceFinishLock(pr.vid_prompt, seg.dialogue, genDur), proj, seg, genDur); /* V10.147 */
+        effVP=withPanelToVideoLock(withVoiceFinishLock(pr.vid_prompt, dnNoDlg?'':seg.dialogue, genDur), proj, seg, genDur); if(dnNoDlg) effVP=dnApplyToPrompt(effVP,{dialogue:false,character:!(proj.dangach&&proj.dangach.character===false)}); /* V10.148 */
         furl=await flowGenGuarded('video', effVP, vimgs, proj.ratio, id=>{ seg.vid.flowTaskId=id; setStage(seg.vid,'gen'); save(); }, genDur, proj, seg);
       }
       if(seg.vid.stopReq){ seg.vid.status='idle'; seg.vid.error='Đã dừng tạo theo yêu cầu'; seg.vid.stage=null; seg.vid.stageAt=0; save(); renderProductionZone(); return; }
@@ -2217,7 +2219,7 @@ async function buildBoardGen(proj, seg){
   /* V10.144: boc chuoi nhip o co dinh theo kieu Da Ngach — panel 1 van de, o cuoi ket qua */
   if(isDnProj(proj)){ const dnSty=(proj.dangach&&proj.dangach.style)||1;
     const ORDER_LOCK='PANEL STORY ORDER LOCK (mandatory, overrides the panel description below if it conflicts): OPENING LOCK — panel 1 must match this style opening exactly: '+DN_OPENING_EN[dnSty]+'; vary the specific object/surface/backdrop/camera angle for this product INSIDE that opening frame, never open like a different style. The panels MUST follow this exact story order, left to right, top to bottom: '+dnPanelChain(dnSty).en+'. Panel 1 is ALWAYS the problem/pain/before state — NEVER open with holding up or showing off the product when the style needs the problem first. NEVER make every panel a clean surface with a pretty product: the dirty/broken/messy BEFORE state must be clearly visible in the early panels, then the treatment, then the AFTER result in the last panel. ';
-    prompt=prompt.replace('PANEL CONTENT: ', ORDER_LOCK+'PANEL CONTENT: '); }
+    prompt=prompt.replace('PANEL CONTENT: ', ORDER_LOCK+'PANEL CONTENT: '); if(proj.dangach&&proj.dangach.dialogueMode==='no') prompt+=' NO-DIALOGUE VIDEO: no speech bubbles, no talking captions, no text of any kind in any panel.'; } /* V10.148 */
   return {prompt:prompt, imgs:imgs, useAnchor:useAnchor};
 }
 /* V10.14: một lượt gọi engine tạo sheet (Flow hoặc Muse) — dùng cho gen chính và lượt gen lại khi QC lưới sai */
@@ -3260,7 +3262,7 @@ const DN_OPENING_VI='LUẬT MỞ ĐẦU BẮT BUỘC THEO KIỂU (V10.146 — TD
 function dnPanelChain(id){ return DN_PANELS[+id]||DN_PANELS[1]; }
 function dnStyleById(id){ return DN_STYLES.find(s=>s.id===+id)||null; }
 function dnControls(st){ st=st||{}; return { style:(st.dnStyle&&st.dnStyle!=='auto')?+st.dnStyle:'auto',
-  dialogue:'auto', character:'auto', dur:10, durForced:true, bg:'' }; } /* V10.139: ep cung 10s, thoai/nhan vat dao dien de xuat, bo nut ep */
+  dialogue:(st.dnDialogue==='yes'||st.dnDialogue==='no')?st.dnDialogue:'auto', character:'auto', dur:10, durForced:true, bg:'' }; } /* V10.148: nut thoai Tu dong/Co/Khong, ep thang dao dien */
 function dnBool(v){ if(v===true||v==='yes'||v==='co'||v==='có'||v===1) return true; if(v===false||v==='no'||v==='khong'||v==='không'||v===0) return false; return null; }
 function normalizeDaNgach(raw, st){
   const c=dnControls(st); raw=(raw&&typeof raw==='object')?raw:{};
@@ -3269,18 +3271,18 @@ function normalizeDaNgach(raw, st){
     const hit=DN_STYLES.find(s=>nm && s.name.toLowerCase().includes(nm.slice(0,8))); sid=hit?hit.id:1; }
   if(c.style!=='auto' && dnStyleById(c.style)) sid=c.style; /* TD doi kieu thu cong thang dao dien */
   const preset=(st&&st.dnPreset&&+st.dnPreset.style===sid)?st.dnPreset:null; /* V10.139: de xuat tu Phan tich, chi ap khi TD giu dung kieu */
-  const dlg=(preset&&(preset.dialogue===true||preset.dialogue===false))?preset.dialogue:(dnBool(raw.dialogue)!==null?dnBool(raw.dialogue):true);
+  const dlg=c.dialogue==='yes'?true:c.dialogue==='no'?false:(preset&&(preset.dialogue===true||preset.dialogue===false))?preset.dialogue:(dnBool(raw.dialogue)!==null?dnBool(raw.dialogue):true); /* V10.148 ep thoai thang */
   const chr=(preset&&(preset.character===true||preset.character===false))?preset.character:(dnBool(raw.character)!==null?dnBool(raw.character):true);
   const dur=10; /* V10.139: ep cung 10s */
   const bg=(preset&&preset.bg)?String(preset.bg):String(raw.bg||raw.background||raw.boiCanh||'').trim();
   const sty=dnStyleById(sid);
   return { style:sid, styleName:sty.name,
-    dialogue:dlg, character:chr, duration:dur, durForced:true, bg:bg, reason:(preset&&preset.reason)?String(preset.reason):String(raw.reason||raw.lyDo||'').trim().slice(0,220),
+    dialogue:dlg, dialogueMode:c.dialogue, character:chr, duration:dur, durForced:true, bg:bg, reason:(preset&&preset.reason)?String(preset.reason):String(raw.reason||raw.lyDo||'').trim().slice(0,220),
     controls:{ dnStyle:c.style, dnDialogue:c.dialogue, dnChar:c.character, dnDur:c.dur, dnDurForced:c.durForced, dnBg:c.bg } };
 }
 function dnInitial(st){ const c=dnControls(st); const sty=c.style!=='auto'?dnStyleById(c.style):null;
   return { style:sty?sty.id:null, styleName:sty?sty.name:'', reason:'',
-    dialogue:c.dialogue==='yes'?true:c.dialogue==='no'?false:null,
+    dialogue:c.dialogue==='yes'?true:c.dialogue==='no'?false:null, dialogueMode:c.dialogue,
     character:c.character==='yes'?true:c.character==='no'?false:null,
     duration:10, durForced:true, bg:'',
     controls:{ dnStyle:c.style, dnDialogue:c.dialogue, dnChar:c.character, dnDur:c.dur, dnDurForced:c.durForced, dnBg:c.bg } }; }
@@ -3293,7 +3295,7 @@ function dangachStyleEntry(st){
    + DN_ORDER_VI+DN_VARIATION_VI+DN_OPENING_VI
    + 'QUYẾT ĐỊNH BẮT BUỘC TRƯỚC KHI VIẾT: chọn kiểu trước, rồi mới viết scene_script + dialogue theo đúng nhịp của kiểu đó và đúng thời lượng đã chốt. '
    + (c.style!=='auto' ? 'TD ĐÃ ĐỔI KIỂU THỦ CÔNG: bắt buộc dùng kiểu '+c.style+' ('+(dnStyleById(c.style)||{}).name+'), không tự đổi kiểu khác; reason ghi 1 dòng vì sao kiểu này hợp sản phẩm. ' : 'Kiểu do đạo diễn tự chọn; reason ghi đúng 1 dòng ngắn vì sao kiểu đó hợp sản phẩm này nhất. ')
-   + 'Thoại do đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). '
+   + (c.dialogue==='yes' ? 'TD ĐÃ ÉP CÓ THOẠI (bắt buộc, thắng mọi đề xuất): dialogue=true, viết thoại đầy đủ theo luật thoại dưới đây dù kiểu này thường không thoại. ' : c.dialogue==='no' ? 'TD ĐÃ ÉP KHÔNG THOẠI (bắt buộc, thắng mọi đề xuất): dialogue=false, dialogue="" mọi cảnh, tuyệt đối không thoại/voiceover, chỉ tiếng động tác thật, kể cả kiểu này thường có thoại. ' : 'Thoại do đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). ')
    + 'Nhân vật do đạo diễn đề xuất: có nhân vật sẵn trong app (khóa mặt + tóc theo ref) hay chỉ tay không người, theo kiểu đã chọn. '
    + 'THỜI LƯỢNG ÉP CỨNG 10 GIÂY: viết đúng 10s, tuyệt đối không đề xuất 15s. '
    + 'Bối cảnh do đạo diễn chọn theo kiểu (siêu thị/bếp/phòng khách/góc chết/bàn trang điểm...) — MỘT bối cảnh thật duy nhất, ánh sáng tự nhiên ấm, không phông studio; ghi cụ thể vào trường dangach.bg và profile.environment. '
@@ -3342,6 +3344,19 @@ function mainKindRowHTML(){ if(S.settings.format!=='review') return ''; const k=
     <button class="${k==='dangach'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('dangach')">Đa Ngách Hàng</button>
     <button class="${k==='review'?'active':''}" style="flex:1;padding:16px 8px;font-size:17px;font-weight:800;border-radius:14px" onclick="App.setMainKind('review')">Review</button>
   </div><p class="muted" style="margin:8px 2px 0">${k==='dangach'?'Đa Ngách Hàng: 1 đoạn 10s · storyboard 6 ô · không ảnh chuẩn':'Review: đầy đủ mẫu kịch bản, dịp bối cảnh, số cảnh, keyframe/ảnh chuẩn như cũ'}</p></div>`; } /* V10.138 */
+function dnDialogueRowHTML(mode, kind, id){ const m=(mode==='yes'||mode==='no')?mode:'auto';
+  const btn=(v,label)=>'<button class="'+(m===v?'active':'')+'" data-kind="'+kind+'" data-id="'+(id||'')+'" data-v="'+v+'" onclick="App.dnDlgBtn(this)">'+label+'</button>';
+  return '<label class="fl">🎙 Thoại cho video này</label><div class="segbtn" style="margin-bottom:8px">'
+   + btn('auto','Tự động') + btn('yes','Có thoại') + btn('no','Không thoại') + '</div>'
+   + '<p class="muted" style="margin:0 0 8px">'+(m==='yes'?'Ép có thoại — thắng đề xuất đạo diễn.':m==='no'?'Ép không thoại — chỉ tiếng động tác thật, thắng đề xuất đạo diễn.':'Tự động — đạo diễn đề xuất có/không thoại theo kiểu.')+'</p>'; } /* V10.148 */
+function dnDlgBtn(el){ if(el.dataset.kind==='proj') projDnDialogue(el.dataset.v); else setDnBatchDialogue(el.dataset.id, el.dataset.v); }
+function setDnBatchDialogue(id,v){ const b=S.batch.find(x=>x.id===id); if(!b) return; b.dnDialogueMode=(v==='yes'||v==='no')?v:'auto';
+  if(b.dnChoice && b.dnDialogueMode!=='auto') b.dnChoice.dialogue=(b.dnDialogueMode==='yes');
+  save(); renderBatch(); toast(b.dnDialogueMode==='yes'?'Đã ép CÓ THOẠI cho SP này':b.dnDialogueMode==='no'?'Đã ép KHÔNG THOẠI cho SP này':'Thoại: Tự động, đạo diễn đề xuất'); }
+function projDnDialogue(v){ const p=activeProject(); if(!p) return; if(!p.dangach) p.dangach=dnInitial(S.settings);
+  p.dangach.dialogueMode=(v==='yes'||v==='no')?v:'auto';
+  if(p.dangach.dialogueMode!=='auto') p.dangach.dialogue=(p.dangach.dialogueMode==='yes');
+  dnSyncCtx(p); save(); renderWorkspace(); toast('Đã đổi chọn thoại — tạo lại kịch bản để áp dụng'); }
 function dangachProjectHTML(p){ /* V10.142: khoi phuc ham bi xoa o V10.139 (nguyen nhan trang tab Xuong khi mo du an) */
   if(!p || p.template!=='dangach') return '';
   const d=(p.dangach&&typeof p.dangach==='object')?p.dangach:{}; const sty=d.style?dnStyleById(d.style):null;
@@ -3351,6 +3366,7 @@ function dangachProjectHTML(p){ /* V10.142: khoi phuc ham bi xoa o V10.139 (nguy
    + (sty? '<p style="margin:4px 0"><b>Kiểu đã chọn: '+sty.id+'. '+esc(sty.name)+'</b>'+(d.reason?' — '+esc(d.reason):'')+'</p>'
         : '<p class="muted" style="margin:4px 0">Chưa chọn kiểu — bấm Tạo kịch bản, đạo diễn sẽ chọn 1/10 kiểu hợp nhất với SP, hoặc tự chọn ở dropdown dưới.</p>')
    + '<p class="muted" style="margin:4px 0">Thoại: <b>'+yn(d.dialogue)+'</b> · Nhân vật: <b>'+yn(d.character)+'</b> · Bối cảnh: <b>'+esc(d.bg||'đạo diễn chọn theo kiểu')+'</b></p>'
+   + dnDialogueRowHTML(d.dialogueMode,'proj','')
    + '<label class="fl">Đổi kiểu (áp khi tạo lại kịch bản)</label>'
    + '<select onchange="App.projDnStyle(this.value)"><option value="auto" '+(!sty?'selected':'')+'>Tự động — đạo diễn chọn lại</option>'
    + DN_STYLES.map(x=>'<option value="'+x.id+'" '+(+d.style===x.id?'selected':'')+'>'+x.id+'. '+esc(x.name)+' — '+esc(x.fit)+'</option>').join('') + '</select>'
@@ -3358,7 +3374,7 @@ function dangachProjectHTML(p){ /* V10.142: khoi phuc ham bi xoa o V10.139 (nguy
 }
 function dnScriptBatchHTML(b){ /* V10.139: trong khung SP chi hien kieu + dropdown, khong kich ban/thoai */
   const d=b.dnChoice;
-  let h='<label class="fl">🎬 Kiểu kịch bản — Đa Ngách Hàng (1 đoạn 10s · storyboard 6 ô)</label>';
+  let h=dnDialogueRowHTML(b.dnDialogueMode,'batch',b.id)+'<label class="fl">🎬 Kiểu kịch bản — Đa Ngách Hàng (1 đoạn 10s · storyboard 6 ô)</label>';
   if(!d || !d.style){
     h+='<p class="muted">Bấm <b>🔍 PHÂN TÍCH</b>: đạo diễn nhìn ảnh SP + điểm bán, chọn 1/10 kiểu kịch bản hợp nhất hiện tại đây. Kịch bản + prompt tạo sau ở tab Xưởng khi bấm Tạo dự án.</p>';
     if(b.dnChoiceError) h+='<p class="err">Chưa chọn được kiểu: '+esc(b.dnChoiceError)+' — bấm Phân tích lại, hoặc tự chọn kiểu ở dropdown dưới.</p>';
@@ -3376,7 +3392,7 @@ function dnScriptBatchHTML(b){ /* V10.139: trong khung SP chi hien kieu + dropdo
 }
 function setDnBatchStyle(id,v){ const b=S.batch.find(x=>x.id===id); if(!b||!v) return; const sty=dnStyleById(+v); if(!sty) return;
   if(b.dnChoice && b.dnChoice.style===sty.id) return;
-  b.dnChoice={ style:sty.id, styleName:sty.name, reason:'TD chọn kiểu thủ công', dialogue:null, character:null, bg:'' };
+  b.dnChoice={ style:sty.id, styleName:sty.name, reason:'TD chọn kiểu thủ công', dialogue:b.dnDialogueMode==='yes'?true:b.dnDialogueMode==='no'?false:null, character:null, bg:'' };
   b.dnChoiceError=''; save(); renderBatch(); toast('Đã đổi kiểu: '+sty.name+' — thoại/nhân vật/bối cảnh đạo diễn đề xuất lại khi tạo kịch bản ở Xưởng'); }
 async function dnChooseStyle(b){ /* V10.139: Phan tich chi chon kieu, khong viet kich ban */
   const list=DN_STYLES.map(x=>x.id+'. '+x.name+' (hợp: '+x.fit+')').join('\n');
@@ -3387,19 +3403,19 @@ async function dnChooseStyle(b){ /* V10.139: Phan tich chi chon kieu, khong viet
   const j=parseLooseJSON(t); if(!j||!dnStyleById(parseInt(j.style,10))) throw new Error('đạo diễn chưa trả kiểu hợp lệ');
   const sty=dnStyleById(parseInt(j.style,10));
   return { style:sty.id, styleName:sty.name, reason:String(j.reason||'').trim().slice(0,220),
-    dialogue:dnBool(j.dialogue)!==null?dnBool(j.dialogue):true,
+    dialogue:b.dnDialogueMode==='yes'?true:b.dnDialogueMode==='no'?false:(dnBool(j.dialogue)!==null?dnBool(j.dialogue):true), /* V10.148 */
     character:dnBool(j.character)!==null?dnBool(j.character):true,
     bg:String(j.bg||'').trim().slice(0,160) };
 }
 function dnSyncCtx(p){ if(!p.dangach) p.dangach=dnInitial(S.settings); const d=p.dangach;
   p.scriptCtx=Object.assign({}, p.scriptCtx||{}, { template:'dangach',
-    dnStyle:d.style||'auto', dnDialogue:'auto', dnChar:'auto', dnDur:10, dnDurForced:true, dnBg:'',
+    dnStyle:d.style||'auto', dnDialogue:d.dialogueMode||'auto', dnChar:'auto', dnDur:10, dnDurForced:true, dnBg:'',
     dnPreset:d.style?{style:d.style,reason:d.reason||'',dialogue:d.dialogue,character:d.character,bg:d.bg||''}:null }); }
 function projDnStyle(v){ const p=activeProject(); if(!p) return; if(!p.dangach) p.dangach=dnInitial(S.settings);
   if(v==='auto'){ p.dangach.style=null; p.dangach.styleName=''; p.dangach.reason=''; }
   else { const s=dnStyleById(+v); if(s){ p.dangach.style=s.id; p.dangach.styleName=s.name; p.dangach.reason='TD đổi kiểu thủ công'; p.dangach.dialogue=null; p.dangach.character=null; p.dangach.bg=''; } }
   dnSyncCtx(p); save(); renderWorkspace(); toast('Đã đổi kiểu Đa Ngách Hàng — tạo lại kịch bản để áp dụng'); }
-Object.assign(window.App,{ projDnStyle, setDnBatchStyle }); /* V10.139 */
+Object.assign(window.App,{ projDnStyle, setDnBatchStyle, setDnBatchDialogue, projDnDialogue, dnDlgBtn }); /* V10.148 */
 
 function sieuNganSt(st){ if(isDaNgach(st)) return Object.assign({}, st, { scenes:1, sceneDur:10, ratio:'9:16', boardMode:'board', dialogue:st.dnChosen?!!st.dnChosen.dialogue:true }); /* V10.137: storyboard mac dinh */ if(isSieuNgan10(st)) return Object.assign({}, st, { scenes:1, sceneDur:10, ratio:'9:16' }); return isSieuNgan(st)? Object.assign({}, st, { scenes:2, sceneDur:8 }) : st; } /* V10.136: Da Ngach 1 doan 10/15s doc */ /* V10.128: Sieu ngan 10s ep 1x10 doc; Sieu ngan ep 2x8 */
 function wordCountOf(t){ return String(t||'').trim().split(/\s+/).filter(Boolean).length; }
@@ -4976,7 +4992,8 @@ function createAutoProject(prod, st, version){ st=sieuNganSt(st); /* V10.127: Si
   for(let i=0;i<nSegF;i++) p.segments.push(newSegment(i));
   if(isDaNgach(st)){ p.boardMode='board'; p.sceneDur=10; p.anchorPrompt='';
     const ch=prod.dnChoice; /* V10.139: chi mang kieu/de xuat sang du an, kich ban tao o Xuong */
-    p.dangach= ch&&ch.style? { style:ch.style, styleName:ch.styleName||'', reason:ch.reason||'', dialogue:(ch.dialogue===true||ch.dialogue===false)?ch.dialogue:null, character:(ch.character===true||ch.character===false)?ch.character:null, duration:10, durForced:true, bg:ch.bg||'' } : dnInitial(st);
+    const dnMode=(prod.dnDialogueMode==='yes'||prod.dnDialogueMode==='no')?prod.dnDialogueMode:'auto';
+    p.dangach= ch&&ch.style? { style:ch.style, styleName:ch.styleName||'', reason:ch.reason||'', dialogue:dnMode==='yes'?true:dnMode==='no'?false:((ch.dialogue===true||ch.dialogue===false)?ch.dialogue:null), dialogueMode:dnMode, character:(ch.character===true||ch.character===false)?ch.character:null, duration:10, durForced:true, bg:ch.bg||'' } : dnInitial(Object.assign({},st,{dnDialogue:dnMode})); /* V10.148 */
     if(p.segments[0]) p.segments[0].dur=10;
   }
   S.projects.unshift(p); return p;
@@ -5189,7 +5206,7 @@ async function runDirChains(unitFns){
    "✍ Tạo kịch bản" trên thẻ ở tab Xưởng chạy chuỗi đạo diễn y hệt trước đây. */
 function stampScriptCtx(proj, stP, tpl, price){
   proj.template=tpl; proj.price=price||'';
-  proj.scriptCtx={ template:tpl, tplName:stP.tplName||'', versions:stP.versions, siblingTpls:stP.siblingTpls||null, siblingSelf:stP.siblingSelf||'', activeChar:stP.activeChar, occasion:stP.occasion||'thuong', price:price||'', dnStyle:(proj.dangach&&proj.dangach.style)?proj.dangach.style:'auto', dnDialogue:'auto', dnChar:'auto', dnDur:10, dnDurForced:true, dnBg:'', dnPreset:(proj.dangach&&proj.dangach.style)?{style:proj.dangach.style,reason:proj.dangach.reason||'',dialogue:proj.dangach.dialogue,character:proj.dangach.character,bg:proj.dangach.bg||''}:null }; /* V10.139 */
+  proj.scriptCtx={ template:tpl, tplName:stP.tplName||'', versions:stP.versions, siblingTpls:stP.siblingTpls||null, siblingSelf:stP.siblingSelf||'', activeChar:stP.activeChar, occasion:stP.occasion||'thuong', price:price||'', dnStyle:(proj.dangach&&proj.dangach.style)?proj.dangach.style:'auto', dnDialogue:(proj.dangach&&proj.dangach.dialogueMode)||'auto', dnChar:'auto', dnDur:10, dnDurForced:true, dnBg:'', dnPreset:(proj.dangach&&proj.dangach.style)?{style:proj.dangach.style,reason:proj.dangach.reason||'',dialogue:proj.dangach.dialogue,character:proj.dangach.character,bg:proj.dangach.bg||''}:null }; /* V10.139 */
   if(tpl==='dangach' && !proj.dangach) proj.dangach=dnInitial(stP);
 }
 async function createProjectsOnly(){
@@ -5230,7 +5247,7 @@ function syncScriptRunning(){
 }
 function scriptStFor(p){
   const ctx=p.scriptCtx||{};
-  return Object.assign({}, S.settings, ctx, { template:(p.template||ctx.template||S.settings.template), scenes:(p.segments&&p.segments.length)||S.settings.scenes, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, occasion:p.occasion||ctx.occasion||S.settings.occasion||'thuong', price:((p.price!==undefined&&p.price!==null&&p.price!=='')? p.price : (ctx.price||'')), noPrice: !!p.noPrice, dnChosen:(p.template==='dangach'&&p.dangach&&p.dangach.style)?p.dangach:null, dnPreset:ctx.dnPreset||null, dnStyle:(p.dangach&&p.dangach.style)?p.dangach.style:(ctx.dnStyle||'auto') }); /* V10.139 */
+  return Object.assign({}, S.settings, ctx, { template:(p.template||ctx.template||S.settings.template), scenes:(p.segments&&p.segments.length)||S.settings.scenes, sceneDur:p.sceneDur||S.settings.sceneDur||10, boardMode:p.boardMode||'kf', format:p.fmtKind||S.settings.format, occasion:p.occasion||ctx.occasion||S.settings.occasion||'thuong', price:((p.price!==undefined&&p.price!==null&&p.price!=='')? p.price : (ctx.price||'')), noPrice: !!p.noPrice, dnChosen:(p.template==='dangach'&&p.dangach&&p.dangach.style)?p.dangach:null, dnPreset:ctx.dnPreset||null, dnStyle:(p.dangach&&p.dangach.style)?p.dangach.style:(ctx.dnStyle||'auto'), dnDialogue:(p.dangach&&p.dangach.dialogueMode)||ctx.dnDialogue||'auto' }); /* V10.148 */
 }
 function scriptProdFor(p){ return { name:p.product||p.name, desc:p.points||'', note:p.idea||'', images:p.refsProd||[], category:p.category||'', price:p.price||'' }; }
 async function makeScript(id){
