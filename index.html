@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.148</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.149</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -1125,7 +1125,12 @@ async function aiChat(messages, opts){
     for(let attempt=1; attempt<=3; attempt++){
       try{ return await runEngineWithNetRetry('ChatGPT', ()=>gptChatRun(messages)); }
       catch(e){ gptErr=e;
-        if(attempt<3){ toast('Đạo diễn ChatGPT lỗi — đang thử lại ChatGPT lần '+(attempt+1)+'/3', 6000); await gemSleep(3000*attempt); }
+        const __m=String((e&&e.message)||e);
+        /* V10.149: phan loai loi truoc khi thu lai — loi xac dinh (auth/het nick/quota/prompt dai) thu lai nguyen van chi lap lai y het */
+        if(/401|403|no available account|không có nick|hết quota|quota.*(hết|exceeded)|invalid.*(key|token)|token.*(hết hạn|expired|invalid)|prompt.*(quá dài|too long)|context_length/i.test(__m)) break;
+        if(attempt<3){ const __wait=/429|rate.?limit|too many requests/i.test(__m)? (30000*attempt) : (12000*attempt);
+          toast('Đạo diễn ChatGPT lỗi ('+__m.slice(0,110)+') — chờ '+Math.round(__wait/1000)+'s rồi thử lại lần '+(attempt+1)+'/3', 8000);
+          await gemSleep(__wait+Math.floor(Math.random()*3000)); }
       }
     }
     throw gptErr;
@@ -1282,6 +1287,8 @@ function newProject(){
     idea:'', stylePara:'', caption:'', voiceDir:voiceDirText(S.settings), styleText:(STYLES[S.settings.style]||''), fmtText:fmtPromptText(S.settings), charMode:S.settings.charMode, bgText: S.settings.bgImage? '' : bgAutoText('', '', S.settings), retryLimit:S.settings.retry, exprText:emotionText(S.settings), assembly:Object.assign({}, ASM_DEFAULTS) };
   S.projects.unshift(p); S.activeId=p.id; save(); renderProjects(); renderWorkspace(); toast('Đã tạo dự án mới');
 }
+function cleanDialogueText(v){ if(typeof v!=='string') return ''; const t=v.trim(); return /^(true|false|null|undefined)$/i.test(t)?'':t; } /* V10.149: boolean thoai khong phai loi thoai */
+function isPlaceholderText(v){ if(typeof v!=='string') return true; const t=v.trim(); return !t || /^(true|false|null|undefined)$/i.test(t) || /^Cảnh\s*\d+$/i.test(t) || /Gemini viết khi tạo kịch bản/i.test(t) || /kịch bản cảnh tiếng Việt/i.test(t) || /^nhãn ngắn/i.test(t); } /* V10.149 */
 function normalizeProject(p){ /* V10.142: du an cu thieu truong moi khong duoc lam trang tab Xuong */
   if(!p||typeof p!=='object') return p;
   p.id=p.id||('p'+Math.random().toString(36).slice(2,9));
@@ -1292,7 +1299,8 @@ function normalizeProject(p){ /* V10.142: du an cu thieu truong moi khong duoc l
   p.segments=p.segments.filter(x=>x&&typeof x==='object');
   p.segments.forEach((sg,i)=>{ sg.id=sg.id||('s'+i+'_'+p.id);
     ['kf','vid','sb'].forEach(k=>{ if(!sg[k]||typeof sg[k]!=='object') sg[k]={status:'idle',url:''}; sg[k].status=sg[k].status||'idle'; sg[k].url=sg[k].url||''; });
-    ['dialogue','sceneScript','promptKf','promptSb','promptVid'].forEach(k=>{ if(typeof sg[k]!=='string') sg[k]=sg[k]==null?'':String(sg[k]); });
+    ['sceneScript','promptKf','promptSb','promptVid'].forEach(k=>{ if(typeof sg[k]!=='string') sg[k]=''; });
+    sg.dialogue=cleanDialogueText(sg.dialogue); if(isPlaceholderText(sg.sceneScript)) sg.sceneScript=''; if(isPlaceholderText(sg.visual)) sg.visual=''; /* V10.149 */
   });
   if(p.asmResult&&typeof p.asmResult!=='object') p.asmResult=null;
   if(p.dangach&&typeof p.dangach!=='object') p.dangach=null;
@@ -1566,14 +1574,14 @@ function panelToVideoLock(proj, seg, dur){
   const parts=[];
   for(let k=1;k<=n;k++){
     const from=(dur*(k-1)/n), to=(dur*k/n);
-    parts.push('Shot '+k+' ('+from.toFixed(1)+'\u2013'+to.toFixed(1)+'s) = PANEL '+k+' of the attached storyboard sheet: reproduce EXACTLY the scene, action, props, framing and camera size shown in panel '+k+' \u2014 nothing more, nothing less');
+    parts.push('Shot '+k+' ('+from.toFixed(1)+'\u2013'+to.toFixed(1)+'s) = storyboard panel '+k+': reproduce EXACTLY the scene, action, props, framing and camera size of panel '+k+' as ONE full-frame real-life shot filling the entire 9:16 frame \u2014 nothing more, nothing less');
   }
-  return 'PANEL-TO-VIDEO LOCK \u2014 HIGHEST PRIORITY: the attached image is a numbered storyboard sheet with EXACTLY '+n+' panels, read left to right, top to bottom. This video is the sheet brought to life, panel by panel, in exact order. It has EXACTLY '+n+' shots, one shot per panel, hard jump cut between shots, no transitions, no dissolves: '+parts.join('; ')+'. The very FIRST FRAME of the video is panel 1 exactly; the very LAST FRAME is panel '+n+' exactly. NEVER skip a panel, NEVER merge two panels into one shot, NEVER add an extra shot, NEVER reorder panels. NEVER invent any prop, object, ingredient, tool or action that is not visible in the corresponding panel (no tea bags, no extra packaging, no new utensils, no hands or people appearing where the panel has none) \u2014 if it is not in the panel, it must not appear in that shot. Every gesture and action visible in a panel (including a thumbs-up or pointing) MUST be performed in its shot. Same character face and hairstyle, same outfit, same product, same backdrop and lighting as the sheet in every shot. The storyboard grid lines, panel borders and panel numbers must NEVER appear in the video. If the scene description below conflicts with the sheet, THE SHEET WINS.';
+  return 'PANEL-TO-VIDEO LOCK \u2014 HIGHEST PRIORITY: the attached images are individual cropped storyboard panels sent as REFERENCE INGREDIENTS ONLY (opening / middle / closing panels, in that order), NOT a start frame and NOT a sheet to animate. NEVER show the storyboard sheet itself, NEVER show any grid, panel borders, gutters, panel numbers, labels or collage layout in the video \u2014 every shot is a clean full-frame real scene. This video has EXACTLY '+n+' shots, one shot per storyboard panel in exact order, hard jump cut between shots, no transitions, no dissolves: '+parts.join('; ')+'. Shot 1 matches panel 1 content and the final shot matches panel '+n+' content, but neither is a frozen copy of any attached image. NEVER skip a panel, NEVER merge two panels into one shot, NEVER add an extra shot, NEVER reorder panels. NEVER invent any prop, object, ingredient, tool or action that is not in the corresponding panel (no tea bags, no extra packaging, no new utensils, no hands or people appearing where the panel has none). Every gesture visible in a panel (including a thumbs-up or pointing) MUST be performed in its shot. Same character face and hairstyle, same outfit, same product, same backdrop and lighting in every shot. If the scene description below conflicts with the storyboard panels, THE PANELS WIN.';
 }
 function withPanelToVideoLock(prompt, proj, seg, dur){
   let p=String(prompt||'');
   if(!boardPanelCount(proj, seg)) return p;
-  p=p.replace(/ ?PANEL-TO-VIDEO LOCK \u2014 HIGHEST PRIORITY:[\s\S]*?THE SHEET WINS\./g,'').trim();
+  p=p.replace(/ ?PANEL-TO-VIDEO LOCK \u2014 HIGHEST PRIORITY:[\s\S]*?(THE SHEET WINS\.|THE PANELS WIN\.)/g,'').trim();
   /* go chi dan trai khoa: mot shot lien tuc / khong cat / tu do them dao cu */
   p=p.replace(/\b(one|single)\s+(continuous\s+)?(shot|take)\b[^.]*\./gi,'');
   p=p.replace(/\bno\s+(cuts?|jump cuts?|shot changes?)\b[^.]*\./gi,'');
@@ -1858,14 +1866,16 @@ async function startVideoTask(proj,seg,fromRetry){
     seg.vid.engine=flowCfg().engVideo;
     const isBoardVid= proj.fmtKind!=='fashion' && proj.boardMode==='board' && seg.board && seg.board.url;
     let vimgs;
-    if(isBoardVid && seg.vid.engine==='flow'){
-      const sheetRef=(seg.board.numberedUrl||seg.board.url); // V10.13: video Flow chỉ gửi ĐÚNG 1 ảnh sheet (bản đã đánh số ô nếu có) — KHÔNG kèm ảnh SP nữa; SP khoá bằng prompt + hình SP trong sheet
-      vimgs=[ sheetRef.startsWith('data:') ? sheetRef : await urlToDataURI(sheetRef) ];
-    } else if(isBoardVid){
-      /* V10.29 (TD chốt 25/11): video Muse chế độ storyboard = ĐÚNG 1 ảnh sheet ĐÃ ĐÁNH SỐ + prompt nguyên văn — GIỐNG HỆT đường Flow: không kèm ảnh SP, không nối khung cuối; sheet lỗi thì lùi về keyframe */
-      const sheetRef=(seg.board.numberedUrl||seg.board.url);
-      let sheetData=''; try{ sheetData= sheetRef.startsWith('data:') ? sheetRef : await urlToDataURI(sheetRef); }catch(e){}
-      vimgs=[ sheetData||kfData ];
+    if(isBoardVid){
+      /* V10.149 (TD bao video hien luoi storyboard chong hinh): payload cau chi co mang images, khong co
+         truong vai tro ingredient/start-frame — gui ca sheet danh so thi model ve lai luoi/so o trong video.
+         Tu nay gui O CAT RIENG (o dau / o giua / o cuoi) lam reference ingredient, tuyet doi khong gui sheet. */
+      let panels=Array.isArray(seg.board.panels)? seg.board.panels.filter(Boolean):[];
+      if(panels.length<2){ try{ panels=await cropBoardPanels(seg.board.url, seg.board.grid); if(panels.length) seg.board.panels=panels; }catch(e){} }
+      const picks= panels.length? [...new Set([panels[0], panels[Math.floor((panels.length-1)/2)], panels[panels.length-1]])] : [];
+      vimgs=[];
+      for(const u of picks){ try{ vimgs.push(u.startsWith('data:')? u : await urlToDataURI(u)); }catch(e){} }
+      if(!vimgs.length) vimgs=[kfData]; /* cat o hong han: chi o dau (keyframe = panel 1), van khong gui sheet */
     } else if(famVimgs){
       vimgs=famVimgs; /* V10.53: họ Biến hình — bộ ảnh đúng REFERENCE MAP của đoạn (BH1: 2 ảnh; 1MNK: đúng 3 ảnh look) */
     } else {
@@ -3295,7 +3305,7 @@ function dangachStyleEntry(st){
    + DN_ORDER_VI+DN_VARIATION_VI+DN_OPENING_VI
    + 'QUYẾT ĐỊNH BẮT BUỘC TRƯỚC KHI VIẾT: chọn kiểu trước, rồi mới viết scene_script + dialogue theo đúng nhịp của kiểu đó và đúng thời lượng đã chốt. '
    + (c.style!=='auto' ? 'TD ĐÃ ĐỔI KIỂU THỦ CÔNG: bắt buộc dùng kiểu '+c.style+' ('+(dnStyleById(c.style)||{}).name+'), không tự đổi kiểu khác; reason ghi 1 dòng vì sao kiểu này hợp sản phẩm. ' : 'Kiểu do đạo diễn tự chọn; reason ghi đúng 1 dòng ngắn vì sao kiểu đó hợp sản phẩm này nhất. ')
-   + (c.dialogue==='yes' ? 'TD ĐÃ ÉP CÓ THOẠI (bắt buộc, thắng mọi đề xuất): dialogue=true, viết thoại đầy đủ theo luật thoại dưới đây dù kiểu này thường không thoại. ' : c.dialogue==='no' ? 'TD ĐÃ ÉP KHÔNG THOẠI (bắt buộc, thắng mọi đề xuất): dialogue=false, dialogue="" mọi cảnh, tuyệt đối không thoại/voiceover, chỉ tiếng động tác thật, kể cả kiểu này thường có thoại. ' : 'Thoại do đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). ')
+   + (c.dialogue==='yes' ? 'TD ĐÃ ÉP CÓ THOẠI (bắt buộc, thắng mọi đề xuất): dialogue=true (boolean ở object dangach) VÀ scenes[0].dialogue là CHUỖI lời thoại đầy đủ 50–56 từ, tuyệt đối không đặt true/false vào scenes dialogue; viết thoại đầy đủ theo luật thoại dưới đây dù kiểu này thường không thoại. ' : c.dialogue==='no' ? 'TD ĐÃ ÉP KHÔNG THOẠI (bắt buộc, thắng mọi đề xuất): dialogue=false, dialogue="" mọi cảnh, tuyệt đối không thoại/voiceover, chỉ tiếng động tác thật, kể cả kiểu này thường có thoại. ' : 'Thoại do đạo diễn đề xuất có/không theo kiểu (đặt vào nhà/montage tay thường không hoặc ít thoại; cầm tay chứng minh/hô giá/kịch hài thường có thoại). ')
    + 'Nhân vật do đạo diễn đề xuất: có nhân vật sẵn trong app (khóa mặt + tóc theo ref) hay chỉ tay không người, theo kiểu đã chọn. '
    + 'THỜI LƯỢNG ÉP CỨNG 10 GIÂY: viết đúng 10s, tuyệt đối không đề xuất 15s. '
    + 'Bối cảnh do đạo diễn chọn theo kiểu (siêu thị/bếp/phòng khách/góc chết/bàn trang điểm...) — MỘT bối cảnh thật duy nhất, ánh sáng tự nhiên ấm, không phông studio; ghi cụ thể vào trường dangach.bg và profile.environment. '
@@ -4199,7 +4209,7 @@ async function genScriptAI(prod, st){ st=sieuNganSt(st); /* V10.127 */
   let arr=await ask('');
   if(!Array.isArray(arr)||!arr.length) arr=await ask('\nLƯU Ý: lần trả trước bị lỗi cú pháp JSON. CHỈ trả mảng JSON hợp lệ, khóa và chuỗi bọc trong dấu ngoặc kép ".');
   if(!Array.isArray(arr)||!arr.length) throw new Error('AI không trả JSON hợp lệ');
-  return arr.slice(0, st.scenes).map(o=>({ visual:String(o.visual||''), dialogue:String(o.dialogue||''), camera:String(o.camera||''), timeline:String(o.timeline||'') }));
+  return arr.slice(0, st.scenes).map(o=>({ visual:isPlaceholderText(o.visual)?'':String(o.visual).trim(), dialogue:cleanDialogueText(o.dialogue), camera:typeof o.camera==='string'?o.camera:'', timeline:typeof o.timeline==='string'?o.timeline:'' })); /* V10.149 */
 }
 
 /* ---------------- Schema V2: continuity JSON + app-compiled prompts ---------------- */
@@ -4442,10 +4452,15 @@ async function genScriptV2(prod, st, onStage){ st=sieuNganSt(st); /* V10.127: Si
   let prevEnd='';
   for(let i=0;i<n;i++){
     const s=a.scenes[i]||{};
-    scenes.push({ purpose:String(s.purpose||('Cảnh '+(i+1))), hookFormula:hookOf(s.purpose), scene_script:String(s.scene_script||''), dialogue:String(s.dialogue||''), end_state:String(s.end_state||''), prev_end_state:prevEnd, ugc:String(s.ugc||''), actions:String(s.actions||''), sounds:String(s.sounds||''), effect:String(s.effect||''), hook_overlay:String(s.hook_overlay||''), hook_type:String(s.hook_type||''), kf_prompt:'', sb_prompt:'', vid_prompt:'' }); /* V10.97: hook_type qua whitelist */ /* V10.92: trường riêng POV */
+    scenes.push({ purpose:isPlaceholderText(s.purpose)?'':String(s.purpose).trim(), hookFormula:hookOf(s.purpose), scene_script:isPlaceholderText(s.scene_script)?'':String(s.scene_script).trim(), dialogue:cleanDialogueText(s.dialogue), end_state:String(s.end_state||''), prev_end_state:prevEnd, ugc:String(s.ugc||''), actions:String(s.actions||''), sounds:String(s.sounds||''), effect:String(s.effect||''), hook_overlay:String(s.hook_overlay||''), hook_type:String(s.hook_type||''), kf_prompt:'', sb_prompt:'', vid_prompt:'' }); /* V10.97: hook_type qua whitelist */ /* V10.92: trường riêng POV */
     prevEnd=String(s.end_state||'');
   }
   if(isDN && dnChosen && !dnChosen.dialogue) scenes.forEach(sc=>{ sc.dialogue=''; }); /* V10.136 */
+  /* V10.149: chan luu kich ban hong — placeholder/boolean thoai/ep co thoai ma thieu thoai thi bao loi tao lai, khong luu de */
+  const __badScene=scenes.find(sc=>!sc.scene_script);
+  if(__badScene) throw __transportErr('Đạo diễn trả kịch bản hỏng (thiếu kịch bản cảnh thật) — app không lưu bản hỏng, bấm Tạo lại kịch bản');
+  if(isDN && dnChosen && dnChosen.dialogue){ const __w=scenes.reduce((a,sc)=>a+wordCount(sc.dialogue),0);
+    if(__w<35) throw __transportErr('Đã chọn Có thoại nhưng đạo diễn trả thiếu thoại ('+__w+' từ) — app không lưu kịch bản rỗng, bấm Tạo lại kịch bản'); }
   /* V10.81 (TD chốt 03/12): BỎ HẲN cổng thoại tự động — không đếm, không sửa; thoại từ lệnh A đi thẳng vào lệnh B. */
   /* Lệnh 2: viết prompt cho các cảnh vừa chốt — lỗi lệnh này KHÔNG làm mất kịch bản */
   /* V10.44: đếm prompt theo ĐÚNG chế độ — board bắt buộc sb_prompt+vid_prompt, kf bắt buộc kf_prompt+vid_prompt; thiếu thì gọi lệnh B thêm 1 vòng, chỉ điền vào ô còn trống. */
