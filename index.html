@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.150</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.151</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -473,6 +473,11 @@
         <input type="text" id="flowAdminUser" placeholder="admin">
         <label class="fl">Mật khẩu quản trị bể Flow</label>
         <input type="password" id="flowAdminPass" placeholder="Mật khẩu panel flow2api">
+        <label class="fl">Trần credits / clip (để trống hoặc 0 = tắt)</label>
+        <input type="number" id="flowMaxCredits" min="0" step="1" placeholder="VD: 30 — clip 10s dự kiến 30 credits">
+        <label class="fl">Trần credits / ngày (để trống hoặc 0 = tắt)</label>
+        <input type="number" id="flowMaxCreditsDay" min="0" step="1" placeholder="VD: 450 — chạm trần cầu tự chặn, không gen thêm">
+        <p class="muted" style="margin:0 0 6px">Giá dự kiến theo đo thật 12/2026: video 3 credits/giây (10s = 30, 8s = 24), ảnh 1 credit. Vượt trần thì cầu trả lỗi 402 ngay, chưa chạm bể, không trừ gì. Trần ngày cộng dồn trên cầu theo giờ VN.</p>
         <div class="btnrow"><button class="btn" id="flowPoolBtn">↻ Tải danh sách làn Flow</button></div>
         <div id="flowPoolBox" style="margin-top:6px"></div>
         <div class="log" id="flowPoolLog" style="margin-top:8px"></div>
@@ -540,7 +545,7 @@ const DEFAULT_SETTINGS={ charMode:'review', bgImage:'', charRefs:[], template:'r
   style:'chan-thuc', presets:[], hookStyle:'ai', speakMode:'tnhien',
   expression:'tnhien', animalTalk:false, retry:0, boardMode:'board', charLib:[], activeChar:'', char2:'', useChar2:false,
   dialogue:true, format:'review', fmtStore:{}, tplMulti:null, bulkConc:2, occasion:'thuong', dnStyle:'auto', dnDialogue:'auto', dnChar:'auto', dnDur:10, dnDurForced:false, dnBg:'', /* V10.136: dieu khien Da Ngach Hang */
-  flow:{ engImage:'muse', engVideo:'muse', url:'', key:'', vidModel:'omni11', adminUser:'', adminPass:'' },
+  flow:{ engImage:'muse', engVideo:'muse', url:'', key:'', vidModel:'omni11', adminUser:'', adminPass:'', maxCredits:0, maxCreditsDay:0 }, /* V10.151 tran credits */
   gemini:{ engine:'gemini', key:'', model:'gemini-3.5-flash-lite', modelCustom:'', webKey:'', webUrl:'' },
   chatgpt:{ url:'https://chatgpt.tiendawng.dpdns.org', key:'', chatModel:'auto', imgModel:'gpt-image-2' } };
 const ASM_DEFAULTS={ trimSilence:true, subOn:false, subSize:'vua', subPos:'duoi', subStyle:'tiktok',
@@ -601,7 +606,7 @@ async function api(path, opts={}){
       const b2=JSON.parse(opts.body); delete b2.account_id;
       return api(path, Object.assign({}, opts, {body:JSON.stringify(b2)}));
     }
-    throw new Error(msg);
+    const __err=new Error(msg); __err.status=res.status; throw __err; /* V10.151: giu ma HTTP de phan biet cau cu chua co recover (404) */
   }
   return data;
 }
@@ -610,7 +615,10 @@ const DEFAULT_FLOW_URL='https://flow.tiendawng.dpdns.org';
 function flowCfg(){ const f=(typeof S!=='undefined' && S.settings && S.settings.flow)||{};
   return { engImage:f.engImage||'muse', engVideo:f.engVideo||'muse',
     url:((f.url||'').trim()||DEFAULT_FLOW_URL).replace(/\/+$/,''), key:(f.key||'').trim(), vidModel:f.vidModel||'omni11',
-    adminUser:(f.adminUser||'').trim(), adminPass:(f.adminPass||'') }; }
+    adminUser:(f.adminUser||'').trim(), adminPass:(f.adminPass||''),
+    maxCredits:Math.max(0, parseInt(f.maxCredits,10)||0), maxCreditsDay:Math.max(0, parseInt(f.maxCreditsDay,10)||0) }; }
+/* V10.151: bang gia du kien do that 12/2026 — video 3 credits/giay, anh 1 credit */
+function flowEstCredits(kind, dur){ return kind==='image'? 1 : Math.max(1, Math.ceil(3*(+dur||10))); }
 /* V10.117 (TD chot 10/12: lan Dola noi tieng Anh): Dola chi nhan 10/15/30s, thoai tieng Viet bi ngong (do that 08/12)
    nen khi lan video la Dola thi dao dien viet thoai bang tieng Anh. */
 function dolaVideo(){ try{ return flowCfg().engVideo==='dola'; }catch(e){ return false; } }
@@ -633,6 +641,12 @@ async function pollFlowTask(id, kind){
     try{ t=await api('/v1/flow/tasks/'+id); misses=0; }
     catch(e){ misses++; continue; }
     if(t && t.status==='completed' && t.result && t.result.url) return t.result.url;
+    if(t && t.status==='unknown'){ /* V10.151: cau timeout sau submit — recover theo ma viec be, tuyet doi khong gen lai */
+      try{ const r=await api('/v1/flow/tasks/'+id+'/recover');
+        if(r && r.status==='completed' && r.result && r.result.url) return r.result.url;
+        if(r && r.status==='failed') throw new Error('Flow báo lỗi: '+String(r.error||'không rõ'));
+      }catch(e){ if(e && e.status===404) throw new Error('Cầu chưa cập nhật bản recover (404) — chờ deploy cầu mới rồi bấm Lấy clip đã gen, ĐỪNG gen lại tốn credits'); if(e && /Flow báo lỗi/.test(e.message||'')) throw e; }
+      continue; }
     if(t && t.status==='failed'){ const fe=String(t.error||'không rõ'); if(/timeout|timed out/i.test(fe)) throw new Error('Quá '+(kind==='video'?'5':'6')+' phút — lượt gen Flow đã tự huỷ, không ra kết quả. Bấm Gen lại.'); throw new Error('Flow báo lỗi: '+fe); }
   }
   throw new Error('Không lấy được kết quả từ cầu sau 20 phút — việc có thể đã mất khi cầu khởi động lại. Bấm Gen lại.');
@@ -661,7 +675,8 @@ async function flowGen(kind, prompt, images, ratio, onTaskId, dur){
   const smallImgs=await Promise.all(rawImgs.map(u=>downscaleDataURI(u,1536)));
   await keepAwake(true);
   try{
-    const data=await api('/v1/flow/tasks',{ method:'POST', body:JSON.stringify({ kind, model, prompt, images:smallImgs, flow_key:f.key }) });
+    const __body={ kind, model, prompt, images:smallImgs, flow_key:f.key, duration:(+dur||10) }; if(f.maxCredits>0) __body.max_credits=f.maxCredits; if(f.maxCreditsDay>0) __body.max_credits_day=f.maxCreditsDay; /* V10.151 tran credits */
+    const data=await api('/v1/flow/tasks',{ method:'POST', body:JSON.stringify(__body) });
     const id=data.id||data.task_id; if(!id) throw new Error('Cầu không nhận việc Flow (không trả mã việc)');
     if(onTaskId) onTaskId(id);
     return await pollFlowTask(id, kind);
@@ -718,6 +733,7 @@ function renderFlowCfg(){
   set('flowEngImage', f.engImage); set('flowEngVideo', f.engVideo);
   set('flowUrl', f.url); set('flowKey', f.key); set('flowVidModel', f.vidModel);
   set('flowAdminUser', f.adminUser); set('flowAdminPass', f.adminPass);
+  set('flowMaxCredits', f.maxCredits||''); set('flowMaxCreditsDay', f.maxCreditsDay||''); /* V10.151 */
 }
 async function testFlowConn(){
   const lg=$('#flowLog'); const f=flowCfg();
@@ -1356,7 +1372,7 @@ function renderProjects(){
         <div style="text-align:right"><span class="badge ${cls}">${label}</span>${dirStageBadge(p)}${bulkRun.running.includes(p.id)?(p._vidWait?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ lượt video hàng loạt</div>':'<div style="color:#27b45e;font-weight:600;margin-top:4px">⚡ Đang chạy hàng loạt</div>'):(bulkRun.active&&bulkRun.queue.includes(p.id)?'<div style="color:#e8a33d;font-weight:600;margin-top:4px">⏳ Chờ hàng loạt (vị trí '+(bulkRun.queue.indexOf(p.id)+1)+')</div>':(bulkRun.done.includes(p.id)?'<div style="color:#27b45e;font-weight:600;margin-top:4px">✅ Hàng loạt xong</div>':(bulkRun.failed.includes(p.id)?'<div style="color:#e05252;font-weight:600;margin-top:4px">⛔ Hàng loạt dừng lỗi</div>':'')))}<div style="margin-top:5px;color:#27b45e;font-weight:600">Mở xưởng ›</div>${!projHasScript(p)? `<button class="btn small primary" style="margin-top:6px" onclick="event.stopPropagation();App.makeScript('${p.id}')" ${p.scriptBusy?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '✍ Đang tạo…') : '✍ Tạo kịch bản'}</button>` : `<button class="btn small" style="margin-top:6px" onclick="event.stopPropagation();App.remakeScript('${p.id}')" ${(p.scriptBusy||bulkRun.running.includes(p.id))?'disabled':''}>${p.scriptBusy? (p.scriptQueued? '⏳ Đang chờ tạo…' : '↻ Đang tạo lại…') : '↻ Tạo lại kịch bản'}</button>`}<button class="btn small danger" style="margin-top:6px" onclick="event.stopPropagation();App.deleteProject('${p.id}')">🗑 Xoá</button></div></div>`; }catch(e){ console.error('projCard',e); return '<div class="card proj"><div class="meta"><div class="name">⚠ Dự án lỗi dữ liệu: '+esc((p&&p.name)||'(không tên)')+'</div><div class="muted">'+esc(e&&e.message||e)+'</div></div><button class="btn small danger" onclick="event.stopPropagation();App.deleteProject(\''+(p&&p.id)+'\')">🗑 Xoá</button></div>'; } }).join('');
   _rsPos(_sv);
 }
-function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); }
+function openProject(id){ S.activeId=id; save(); renderProjects(); renderWorkspace(); window.scrollTo({top:0}); try{ autoRecoverProject(S.projects.find(x=>x.id===id)); }catch(e){} } /* V10.151: mo du an tu recover clip ket */
 function closeProject(){ S.activeId=null; save(); renderProjects(); }
 function deleteProject(id){ const p=S.projects.find(x=>x.id===id); if(!p) return;
   if(!confirm('Xoá dự án "'+p.name+'"? Ảnh/clip trên bridge vẫn còn trong Thư viện.')) return;
@@ -2466,9 +2482,53 @@ async function genKeyframe(segId, projId){ if(!projId && lockGuard()) return; co
   startImageTask(p,s); }
 function approveKeyframe(segId){ const p=activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(!s) return; s.kf.approved=true; save(); renderProductionZone(); toast('Đã duyệt keyframe'); }
 function genVideo(segId, projId, auto){ if(!projId && lockGuard()) return; const p= projId? S.projects.find(x=>x.id===projId) : activeProject(); const s=p&&p.segments.find(x=>x.id===segId); if(s){ s.vid.retries=0; startVideoTask(p,s,auto?true:undefined); } }
-/* V10.111 (TD lệnh 08/12): nút "Lấy clip đã gen" — lấy clip Flow đã xong về đoạn khi app không tự lấy được.
-   Bước A (không tốn lượt gen): bám theo mã việc Flow cũ seg.vid.flowTaskId — xong thì nhập clip, còn chạy thì bám theo chờ.
-   Bước B (chỉ khi mã việc cũ đã mất/failed, CÓ XÁC NHẬN): gửi lại ĐÚNG prompt cũ nguyên văn lên bể — cầu/bể giữ clip đã gen của prompt này thì trả clip cũ, không thì gen mới 1 lượt. */
+/* V10.151 (be y tuong DevPixel, TD chot 29/12): nut "Lay clip da gen" = RECOVER THAT
+   theo ma viec seg.vid.flowTaskId — cau hoi flow2api theo ma viec be da luu, xong thi
+   nhap clip. TUYET DOI khong gen lai o duong nay (ban cu V10.111 buoc B gui lai prompt
+   cu len be, co the gen trung ton credits — da bo han). Cau cu chua deploy recover
+   (404) thi bao ro cho cap nhat cau, khong fallback gen lai. */
+async function recoverFlowClip(p, s, quiet){
+  /* Tra ve: 'done' da nhap clip | 'processing' dang chay tren be (da bam theo) |
+     'failed' be bao loi | 'old-bridge' cau cu chua co recover | 'none' khong co ma/khong lay duoc */
+  if(!s.vid.flowTaskId) return 'none';
+  let t=null;
+  try{ t=await api('/v1/flow/tasks/'+s.vid.flowTaskId); }catch(e){ t=null; }
+  if(t && t.status==='completed' && t.result && t.result.url){
+    __flowLive.add(__flowKey(p,s,'video'));
+    try{
+      setStage(s.vid,'save'); s.vid.status='processing'; save(); renderProductionZone();
+      await importFlowClip(p, s, t.result.url); s.vid.progress=100;
+      s.vid.status='done'; setStage(s.vid,'done'); s.vid.error=''; save(); renderProductionZone();
+      if(!quiet) toast('Đã lấy clip đã gen về: '+s.title);
+      maybeAutoAssemble(p);
+    } finally { __flowLive.delete(__flowKey(p,s,'video')); }
+    return 'done';
+  }
+  if(t && (t.status==='queued' || t.status==='processing')){ s.vid.status='processing'; save(); resumeFlowSlot(p, s, 'video'); return 'processing'; }
+  /* failed / unknown / khong doc duoc task cau: hoi recover theo ma viec be */
+  let r=null;
+  try{ r=await api('/v1/flow/tasks/'+s.vid.flowTaskId+'/recover'); }
+  catch(e){
+    if(e && e.status===404){ if(!quiet) toast('Cầu chưa cập nhật bản recover (404) — chờ deploy cầu mới rồi bấm lại Lấy clip đã gen. App KHÔNG gen lại để tránh tốn credits.', 7000); return 'old-bridge'; }
+    if(!quiet) toast('Recover từ bể Flow thất bại: '+((e&&e.message)||e)+' — clip có thể vẫn còn trên bể, thử lại sau, đừng gen lại vội', 7000);
+    return 'none';
+  }
+  if(r && r.status==='completed' && r.result && r.result.url){
+    __flowLive.add(__flowKey(p,s,'video'));
+    try{
+      setStage(s.vid,'save'); s.vid.status='processing'; save(); renderProductionZone();
+      await importFlowClip(p, s, r.result.url); s.vid.progress=100;
+      s.vid.status='done'; setStage(s.vid,'done'); s.vid.error=''; save(); renderProductionZone();
+      toast('Đã recover clip đã gen về (không tốn lượt gen mới): '+s.title);
+      maybeAutoAssemble(p);
+    } finally { __flowLive.delete(__flowKey(p,s,'video')); }
+    return 'done';
+  }
+  if(r && r.status==='processing'){ s.vid.status='processing'; s.vid.error='Việc vẫn đang chạy trên bể Flow — app đang bám theo chờ'; save(); renderProductionZone(); resumeFlowSlot(p, s, 'video'); return 'processing'; }
+  if(r && r.status==='failed'){ s.vid.status='failed'; s.vid.error=r.error||'Bể Flow báo lỗi'; failStage(s.vid); save(); renderProductionZone(); if(!quiet) toast('Bể Flow báo việc này lỗi hẳn: '+(r.error||'không rõ')+' — muốn làm lại thì bấm Gen video', 7000); return 'failed'; }
+  if(!quiet) toast('Chưa recover được clip này: '+((r&&(r.recover_error||r.error))||'bể chưa trả kết quả')+' — app không gen lại; kiểm tra panel Flow hoặc thử lại sau khi deploy cầu mới', 8000);
+  return 'none';
+}
 async function fetchFlowClip(segId, projId){
   const p= projId? S.projects.find(x=>x.id===projId) : activeProject();
   const s=p&&p.segments.find(x=>x.id===segId); if(!s || !s.vid) return;
@@ -2476,31 +2536,26 @@ async function fetchFlowClip(segId, projId){
   if(['queued','processing'].includes(s.vid.status)){ toast('Đoạn này đang gen video rồi — chờ xong hoặc bấm Dừng tạo trước'); return; }
   if((s.vid.engine||flowCfg().engVideo)!=='flow'){ toast('Đoạn này không gen qua Flow nên không lấy clip từ bể được'); return; }
   if(__flowLive.has(__flowKey(p,s,'video'))){ toast('Đoạn này đang có lượt gửi Flow chạy rồi'); return; }
-  /* Bước A: bám mã việc cũ — xong thì lấy, còn chạy thì bám theo chờ */
-  if(s.vid.flowTaskId){
-    let t=null;
-    try{ t=await api('/v1/flow/tasks/'+s.vid.flowTaskId); }catch(e){}
-    if(t && t.status==='completed' && t.result && t.result.url){
-      /* Giu khoa __flowLive trong luc nhap clip: sweep 30s khong duoc goi resumeFlowSlot chong len (nhap 2 lan cung URL) */
-      __flowLive.add(__flowKey(p,s,'video'));
-      try{
-        setStage(s.vid,'save'); s.vid.status='processing'; save(); renderProductionZone();
-        await importFlowClip(p, s, t.result.url); s.vid.progress=100;
-        s.vid.status='done'; setStage(s.vid,'done'); s.vid.error=''; save(); renderProductionZone();
-        toast('Đã lấy clip đã gen về: '+s.title); maybeAutoAssemble(p);
-      } finally { __flowLive.delete(__flowKey(p,s,'video')); }
-      return;
-    }
-    if(t && (t.status==='queued' || t.status==='processing')){ await resumeFlowSlot(p, s, 'video'); return; }
-  }
-  /* Bước B: mã việc cũ đã mất/failed — gửi lại đúng prompt cũ (cầu/bể nhận ra prompt đã gen xong thì trả clip cũ) */
-  let effVP='';
-  try{ const idx=p.segments.indexOf(s); effVP=(s.promptVid&&s.promptVid.trim())||buildVideoPrompt(p,s,idx); }catch(e){}
-  if(!effVP || !effVP.trim()){ toast('Đoạn này chưa có prompt video để lấy clip'); return; }
-  if(!confirm('Không còn mã việc cũ trên cầu để bám theo.\n\nApp sẽ gửi lại ĐÚNG prompt cũ (không sửa 1 chữ) lên bể Flow. Nếu bể còn giữ clip đã gen xong của prompt này thì cầu trả clip cũ về ngay, KHÔNG tốn lượt gen mới. Nếu không còn, bể sẽ gen mới 1 lượt.\n\nChỉ bấm OK khi m đã thấy clip này xong trong panel Flow — nếu clip còn đang gen mà bấm thì sẽ gen trùng.\n\nLấy clip đã gen?')) return;
-  s.vid.flowTaskId=null; save();
-  startVideoTask(p, s);
-} /* V10.108: auto=true = duong tu dong (driver/bulk) -> fromRetry, de re-attach gap loi doc viec cu thi dung lai hen thu lai thay vi gui moi */
+  if(!s.vid.flowTaskId){ toast('Đoạn này không còn mã việc Flow để tra lại nên không recover được. App KHÔNG tự gen lại ở nút này — kiểm tra panel Flow, muốn tạo mới thì bấm Gen video.', 8000); return; }
+  await recoverFlowClip(p, s, false);
+}
+/* V10.151: mo du an -> tu recover 1 lan cac doan processing lau / failed con ma viec.
+   Moi (du an:doan:ma viec) chi thu 1 lan trong phien mo app nay, khong vong lap. */
+const __autoRecoverTried=new Set();
+function autoRecoverProject(p){
+  if(!p || !Array.isArray(p.segments)) return;
+  p.segments.forEach(s=>{
+    const v=s.vid; if(!v || v.url || !v.flowTaskId) return;
+    if((v.engine||flowCfg().engVideo)!=='flow') return;
+    if(__flowLive.has(__flowKey(p,s,'video'))) return;
+    const stuckLong=['queued','processing'].includes(v.status) && (!v.stageAt || Date.now()-v.stageAt>6*60*1000);
+    if(v.status!=='failed' && !stuckLong) return;
+    const key=p.id+':'+s.id+':'+v.flowTaskId;
+    if(__autoRecoverTried.has(key)) return;
+    __autoRecoverTried.add(key);
+    recoverFlowClip(p, s, true).catch(()=>{});
+  });
+}
 let producingAll=false;
 async function waitSegDone(seg, kind){
   const t0=Date.now();
@@ -3122,7 +3177,7 @@ function bulkToggle(id, on){ if(on) bulkSel[id]=true; else delete bulkSel[id]; r
 function bulkSelectScripted(){ S.projects.forEach(p=>{ if(projHasScript(p)) bulkSel[p.id]=true; }); renderProjects(); }
 function bulkClearSel(){ bulkSel={}; renderProjects(); }
 function setBulkConc(v){ S.settings.bulkConc=Math.max(1, Math.min(3, parseInt(v,10)||2)); save(); renderProjects(); }
-function bulkEst(){ const ids=Object.keys(bulkSel).filter(id=>S.projects.some(p=>p.id===id)); let vids=0; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); (p.segments||[]).forEach(s=>{ if(s.vid&&s.vid.status!=='done') vids++; }); }); return { n:ids.length, vids, lo:vids*8, hi:vids*24 }; }
+function bulkEst(){ const ids=Object.keys(bulkSel).filter(id=>S.projects.some(p=>p.id===id)); let vids=0, imgs=0, credits=0; const fc=flowCfg(); ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); (p.segments||[]).forEach(s=>{ if(s.vid&&s.vid.status!=='done'){ vids++; if(fc.engVideo==='flow') credits+=flowEstCredits('video', s.dur||p.sceneDur||10); } if(fc.engImage==='flow'){ if(s.kf&&s.kf.status!=='done'&&!s.kf.url) imgs++; if(p.boardMode==='board'&&s.board&&s.board.status!=='done'&&!s.board.url) imgs++; } }); }); credits+=imgs*flowEstCredits('image'); return { n:ids.length, vids, imgs, credits, lo:vids*8, hi:vids*24 }; } /* V10.151: tong du kien theo bang gia 3cr/s video + 1cr anh */
 function bulkBarHTML(){
   if(!S.projects.length) return '';
   const e=bulkEst();
@@ -3133,7 +3188,7 @@ function bulkBarHTML(){
       <button class="btn small" onclick="App.bulkSelectScripted()">☑ Chọn tất cả đã có kịch bản</button>
       <button class="btn small" onclick="App.bulkClearSel()">Bỏ chọn hết</button>
     </div>
-    <div class="muted" style="margin-top:6px">Đã chọn <b>${e.n}</b> dự án · còn <b>${e.vids}</b> video chưa gen · ước lượng ≈ <b>${e.lo}–${e.hi}</b> credits</div>
+    <div class="muted" style="margin-top:6px">Đã chọn <b>${e.n}</b> dự án · còn <b>${e.vids}</b> video + <b>${e.imgs}</b> ảnh chưa gen · tổng dự kiến ≈ <b>${e.credits}</b> credits Flow (giá đo thật 12/2026: video 3 credits/giây, ảnh 1 credit)${flowCfg().maxCreditsDay? ' · trần ngày đang đặt: <b>'+flowCfg().maxCreditsDay+'</b> credits' : ''}${flowCfg().maxCreditsDay && e.credits>flowCfg().maxCreditsDay? ' · <b style="color:#e05252">vượt trần ngày — cầu sẽ chặn khi chạm trần</b>' : ''}</div> /* V10.151 */
     <div class="btnrow" style="margin-top:8px">
       <button class="btn primary" onclick="App.bulkRunStart()" ${bulkRun.active||!e.n?'disabled':''}>⚡ Chạy hàng loạt (${e.n})</button>
       ${bulkRun.active? '<button class="btn danger" onclick="App.bulkRunStop()">⏹ Dừng hàng loạt</button>' : ''}
@@ -3145,7 +3200,7 @@ async function bulkRunStart(){
   const ids=S.projects.filter(p=>bulkSel[p.id]&&projHasScript(p)&&!(p.asmResult&&p.asmResult.status==='done')).map(p=>p.id); /* V10.120: hang doi theo thu tu hien thi */
   if(!ids.length){ toast('Chưa chọn dự án nào đủ điều kiện (đã có kịch bản, chưa xử lý xong)'); return; }
   const e=bulkEst();
-  if(!confirm('Chạy hàng loạt '+ids.length+' dự án: ảnh chuẩn + ảnh loạt tất cả cùng nhau, video tuần tự theo thứ tự hiển thị (không tự làm nóng Flow)?\nƯớc lượng còn '+e.vids+' video chưa gen ≈ '+e.lo+'–'+e.hi+' credits (tuỳ làn).\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → xử lý cuối (1 đoạn xoá logo + upscale thẳng, nhiều đoạn ghép).')) return;
+  const __fc=flowCfg(); if(!confirm('Chạy hàng loạt '+ids.length+' dự án: ảnh chuẩn + ảnh loạt tất cả cùng nhau, video tuần tự theo thứ tự hiển thị (không tự làm nóng Flow)?\nTổng dự kiến: '+e.vids+' video + '+e.imgs+' ảnh chưa gen ≈ '+e.credits+' credits Flow (video 3 credits/giây, ảnh 1 credit — giá đo thật 12/2026).'+(__fc.maxCreditsDay? '\nTrần ngày đang đặt: '+__fc.maxCreditsDay+' credits'+(e.credits>__fc.maxCreditsDay?' — lượt này dự kiến VƯỢT trần ngày, cầu sẽ chặn khi chạm trần.':'.'):'')+(__fc.maxCredits? '\nTrần mỗi clip: '+__fc.maxCredits+' credits.':'')+'\nMỗi dự án tự chạy toàn trình: ảnh chuẩn → ảnh → video → xử lý cuối (1 đoạn xoá logo + upscale thẳng, nhiều đoạn ghép).')) return; /* V10.151 */
   bulkRun={active:true, queue:[...ids], running:[], done:[], failed:[], order:[...ids], conc:ids.length}; ids.forEach(id=>{ const p=S.projects.find(x=>x.id===id); if(p){ delete p._vidPhaseAt; p._vidWait=false; } });
   toast('⚡ Bắt đầu chạy hàng loạt '+ids.length+' dự án — ảnh cùng nhau, video tuần tự');
   /* V10.120 (TD chot 15/12): hang loat KHONG tu lam nong Flow nua (nut lam nong tay trong Cai dat giu nguyen) */
@@ -3547,6 +3602,8 @@ function saveFlowCfgAuto(){ if(!S.settings.flow) S.settings.flow={};
   if(__cfgPop.has('flowUrl')) S.settings.flow.url=$('#flowUrl').value.trim();
   if(__cfgPop.has('flowAdminUser')) S.settings.flow.adminUser=$('#flowAdminUser').value.trim();
   if(__cfgPop.has('flowAdminPass')) S.settings.flow.adminPass=$('#flowAdminPass').value;
+  if(__cfgPop.has('flowMaxCredits')) S.settings.flow.maxCredits=Math.max(0, parseInt($('#flowMaxCredits').value,10)||0); /* V10.151 */
+  if(__cfgPop.has('flowMaxCreditsDay')) S.settings.flow.maxCreditsDay=Math.max(0, parseInt($('#flowMaxCreditsDay').value,10)||0);
   save(); renderCfgStrip(); flashSaved(); }
 function saveGemCfgAuto(){ if(!S.settings.gemini) S.settings.gemini={};
   S.settings.gemini.engine=$('#gemEngine').value;
@@ -3563,7 +3620,7 @@ document.addEventListener('change', e=>{ const __id=e.target&&e.target.id; if(__
 ['#gemEngine','#gemModel','#dirLaneA','#dirLaneB'].forEach(sel=>$(sel).addEventListener('change', saveGemCfgAuto));
 let _svT=null; const _svDeb=f=>{ clearTimeout(_svT); _svT=setTimeout(f,600); };
 $('#flowKey').addEventListener('input', ()=>_svDeb(saveFlowCfgAuto));
-['#flowUrl','#flowAdminUser','#flowAdminPass'].forEach(sel=>{ const el=$(sel); if(el) el.addEventListener('input', ()=>_svDeb(saveFlowCfgAuto)); });
+['#flowUrl','#flowAdminUser','#flowAdminPass','#flowMaxCredits','#flowMaxCreditsDay'].forEach(sel=>{ const el=$(sel); if(el) el.addEventListener('input', ()=>_svDeb(saveFlowCfgAuto)); }); /* V10.151 */
 const __fpbBtn=$('#flowPoolBtn'); if(__fpbBtn) __fpbBtn.addEventListener('click', flowPoolLoad);
 const __fpbBox=$('#flowPoolBox'); if(__fpbBox) __fpbBox.addEventListener('click', e=>{ const b=e.target.closest('button[data-lane]'); if(!b) return; b.disabled=true; flowPoolToggle(b.getAttribute('data-lane'), b.getAttribute('data-act')); });
 $('#gemModelCustom').addEventListener('input', ()=>_svDeb(saveGemCfgAuto));
