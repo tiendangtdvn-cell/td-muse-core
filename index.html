@@ -376,7 +376,7 @@
 <body>
 <header>
   <button id="fmtBtn" onclick="App.openFormats()" aria-label="Chọn dạng video">☰</button>
-  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.151</span></div><span class="lanemini" id="laneMini"></span>
+  <div class="logo"><span class="mark">🎬</span><div>TD <span>STUDIO</span></div><span class="ver">V10.152</span></div><span class="lanemini" id="laneMini"></span>
   <span id=hostBadge title=Xuong><span id=hostDot></span><span id=hostName>Altare</span></span><button id=hostToggle class="btn small" onclick=toggleHost()>⇄ Codespaces</button><div class="hactions"><div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Chưa kiểm tra</span></div><button class="btn small" id="pwBtn" style="margin-left:8px;display:none" onclick="App.togglePower()">⏻ Tắt xưởng</button><button class="btn small" id="pwOnBtn" style="margin-left:8px;display:none" onclick="App.startPower()">⏻ Bật xưởng</button><button class="btn small" style="margin-left:8px" onclick="App.resetInputs()">↻ Làm mới</button><button class="btn small" id="libBtn" style="margin-left:8px" onclick="App.gotoLibrary()">🗂️ Thư viện</button></div>
 </header>
 <div id="cfgStrip" onclick="App.gotoSettings()" title="Cấu hình đang dùng — chạm để vào Cài đặt"></div>
@@ -3498,11 +3498,11 @@ function setDnBatchStyle(id,v){ const b=S.batch.find(x=>x.id===id); if(!b||!v) r
   if(b.dnChoice && b.dnChoice.style===sty.id) return;
   b.dnChoice={ style:sty.id, styleName:sty.name, reason:'TD chọn kiểu thủ công', dialogue:b.dnDialogueMode==='yes'?true:b.dnDialogueMode==='no'?false:null, character:null, bg:'' };
   b.dnChoiceError=''; save(); renderBatch(); toast('Đã đổi kiểu: '+sty.name+' — thoại/nhân vật/bối cảnh đạo diễn đề xuất lại khi tạo kịch bản ở Xưởng'); }
-async function dnChooseStyle(b){ /* V10.139: Phan tich chi chon kieu, khong viet kich ban */
+async function dnChooseStyle(b){ /* V10.139: Phan tich chi chon kieu, khong viet kich ban. V10.152 (TD chot 29/12): chon kieu LUON di be key Gemini API (model co dinh lan API) cho nhanh — bat ke engine dao dien dang chon; be trong thi gemApiRun bao ro, khong len roi lan khac (khuon V10.80). Dao dien viet kich ban A/B khong doi. */
   const list=DN_STYLES.map(x=>x.id+'. '+x.name+' (hợp: '+x.fit+')').join('\n');
   const txt='Bạn là đạo diễn video affiliate. Sản phẩm: '+b.name+(b.category?' — '+b.category:'')+'. Điểm bán (nguồn sự thật duy nhất, cấm bịa giá/thông số ngoài đây): '+(b.desc||'(chưa có)')+'. Nhìn ảnh sản phẩm đính kèm và chọn ĐÚNG 1 trong 10 kiểu kịch bản hợp nhất, đồng thời đề xuất có/không thoại, có/không nhân vật, bối cảnh cụ thể. KHÔNG viết kịch bản, KHÔNG viết thoại. 10 kiểu:\n'+list+'\nTrả về DUY NHẤT JSON: {"style":<số 1-10>,"styleName":"<tên kiểu>","reason":"<lý do 1 dòng ngắn>","has_dialogue":<true/false>,"character":<true/false>,"bg":"<bối cảnh cụ thể 1 cụm ngắn>"}';
   const content=[{type:'text',text:txt}]; (b.images||[]).slice(0,3).forEach(u=>content.push({type:'image_url',image_url:{url:u}}));
-  const data=await aiChat([{role:'user',content}],{json:true});
+  const data=await gemApiRun([{role:'user',content}], true); /* V10.152 */
   const t=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
   const j=parseLooseJSON(t); if(!j||!dnStyleById(parseInt(j.style,10))) throw new Error('đạo diễn chưa trả kiểu hợp lệ');
   const sty=dnStyleById(parseInt(j.style,10));
@@ -3908,7 +3908,7 @@ async function analyzeBatch(id){ const b=S.batch.find(x=>x.id===id); if(!b) retu
     if(r.category) b.category=r.category;
     if(r.points) b.desc=r.points;
     if(dnBatchProd(b)){ /* V10.139: Phan tich chi chon kieu + de xuat thoai/nhan vat/boi canh */
-      try{ toast('Đạo diễn đang chọn kiểu kịch bản Đa Ngách Hàng...');
+      try{ toast('Gemini API đang chọn kiểu kịch bản Đa Ngách Hàng...'); /* V10.152 */
         b.dnChoice=await dnChooseStyle(b); b.dnChoiceError='';
       }catch(e){ b.dnChoiceError=String((e&&e.message)||e).slice(0,140); }
     }
